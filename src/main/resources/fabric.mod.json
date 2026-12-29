@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "visualhud",
+  "version": "1.0.0",
+  "name": "Visual HUD",
+  "description": "Target HUD, armor durability and hit aura",
+  "environment": "client",
+  "entrypoints": { "client": ["com.example.visualhud.VisualHud"] },
+  "depends": {
+    "fabricloader": ">=0.18.1",
+    "minecraft": "1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
