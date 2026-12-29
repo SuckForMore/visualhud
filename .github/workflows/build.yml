@@ -20,7 +20,7 @@ jobs:
           curl -fsSL "$base/unifrakturmaguntia/UnifrakturMaguntia-Book.ttf" -o "$dir/unifraktur.ttf"
           curl -fsSL "$base/uncialantiqua/UncialAntiqua-Regular.ttf" -o "$dir/uncial.ttf"
           curl -fsSL "$base/pressstart2p/PressStart2P-Regular.ttf" -o "$dir/pressstart.ttf"
-          for f in medievalsharp unifrakturmaguntia uncialantiqua pressstart2p; do curl -fsSL "$base/$f/OFL.txt" -o "$dir/OFL-$f.txt"; done
+          for f in medievalsharp unifrakturmaguntia uncialantiqua pressstart2p; do curl -fsSL "$base/$f/OFL.txt" -o "$dir/ofl-$f.txt"; done
       - run: gradle build --no-daemon
       - uses: actions/upload-artifact@v4
         with:

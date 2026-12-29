@@ -22,7 +22,7 @@ jobs:
           curl -fsSL "$base/unifrakturmaguntia/UnifrakturMaguntia-Book.ttf" -o "$dir/unifraktur.ttf"
           curl -fsSL "$base/uncialantiqua/UncialAntiqua-Regular.ttf" -o "$dir/uncial.ttf"
           curl -fsSL "$base/pressstart2p/PressStart2P-Regular.ttf" -o "$dir/pressstart.ttf"
-          for f in medievalsharp unifrakturmaguntia uncialantiqua pressstart2p; do curl -fsSL "$base/$f/OFL.txt" -o "$dir/OFL-$f.txt"; done
+          for f in medievalsharp unifrakturmaguntia uncialantiqua pressstart2p; do curl -fsSL "$base/$f/OFL.txt" -o "$dir/ofl-$f.txt"; done
       - name: Run the game
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri > /dev/null
@@ -33,6 +33,6 @@ jobs:
         run: |
           mkdir out
           find . -path '*screenshots*' -name '*.png' -exec cp {} out/ \;
-          grep -nE 'error:|warning:.*(mixin|Mixin)|Exception|Caused by|^\s+at com\.example|Mixin|FAILED|BUILD|visualhud' game.log | head -300 > out/log.txt
+          grep -vE 'ALSA|^\s+at (net\.minecraft|java\.)' game.log | tail -250 > out/log.txt
           cd out && git init -q && git checkout -qb ci-output && git add . && git -c user.name=ci -c user.email=ci@local commit -qm test
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-output
