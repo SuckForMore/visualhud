@@ -10,7 +10,8 @@
     "LivingEntityRendererMixin",
     "LivingEntityRenderStateMixin",
     "LivingEntityMixin",
-    "MinecraftClientMixin"
+    "MinecraftClientMixin",
+    "WorldRendererMixin"
   ],
   "injectors": {
     "defaultRequire": 1

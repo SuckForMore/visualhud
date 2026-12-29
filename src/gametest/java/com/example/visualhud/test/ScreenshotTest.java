@@ -18,12 +18,12 @@ public class ScreenshotTest implements FabricClientGameTest {
         try (TestSingleplayerContext game = context.worldBuilder().create()) {
             game.getClientWorld().waitForChunksRender();
             for (String cmd : new String[]{"time set noon", "tp @p 0 -60 0 0 10",
-                    "summon zombie 0 -60 3.5 {NoAI:1b,PersistenceRequired:1b}",
+                    "summon husk 0 -60 3.5 {NoAI:1b,PersistenceRequired:1b}",
                     "item replace entity @p armor.head with diamond_helmet",
                     "item replace entity @p armor.chest with iron_chestplate",
                     "item replace entity @p weapon.mainhand with diamond_sword",
                     "item replace entity @p hotbar.3 with ender_pearl 4",
-                    "effect give @p speed 120 1", "effect give @p strength 90 0",
+                    "effect give @p speed 120 1 true", "effect give @p strength 90 0 true",
                     "scoreboard objectives add t dummy \"Server\"", "scoreboard objectives setdisplay sidebar t",
                     "scoreboard players set @p t 5"}) {
                 game.getServer().runCommand(cmd);
@@ -60,14 +60,17 @@ public class ScreenshotTest implements FabricClientGameTest {
                 c.swingStyle = 2;
                 c.customFov = true;
                 c.stretch = true;
-                c.hideScoreboard = true;
                 c.streamer = true;
+                client.inGameHud.getChatHud().reset();
                 c.middlePearl = true;
                 client.player.swingHand(net.minecraft.util.Hand.MAIN_HAND);
                 VisualHud.throwPearl(client);
             });
             context.waitTicks(3);
             context.takeScreenshot("screen-options");
+            context.runOnClient(client -> Config.INSTANCE.hideScoreboard = true);
+            context.waitTicks(40);
+            context.takeScreenshot("no-scoreboard");
 
             for (int tab = 0; tab < 6; tab++) {
                 int t = tab;

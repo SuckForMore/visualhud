@@ -190,7 +190,10 @@ public class MenuScreen extends Screen {
             }
             default -> {
                 header("Стример-мод");
-                toggle("Скрывать мой ник", () -> c.streamer, () -> c.streamer = !c.streamer);
+                toggle("Скрывать мой ник", () -> c.streamer, () -> {
+                    c.streamer = !c.streamer;
+                    client.inGameHud.getChatHud().reset(); // перерисовать старые сообщения
+                });
                 text("Ник вместо моего", () -> c.fakeName, v -> c.fakeName = v);
                 header("Перл");
                 toggle("Перл на колёсико", () -> c.middlePearl, () -> c.middlePearl = !c.middlePearl);
@@ -537,6 +540,7 @@ public class MenuScreen extends Screen {
             if (input.key() == GLFW.GLFW_KEY_BACKSPACE && !s.isEmpty()) editing.setS.accept(s.substring(0, s.length() - 1));
             if (input.key() == GLFW.GLFW_KEY_ENTER || input.key() == GLFW.GLFW_KEY_ESCAPE) {
                 editing = null;
+                client.inGameHud.getChatHud().reset();
                 Config.save();
             }
             return true;
