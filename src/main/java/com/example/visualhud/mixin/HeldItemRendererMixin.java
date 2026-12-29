@@ -24,7 +24,7 @@ public class HeldItemRendererMixin {
         if (!c.hands) return;
         Arm arm = hand == Hand.MAIN_HAND ? player.getMainArm() : player.getMainArm().getOpposite();
         float side = arm == Arm.RIGHT ? 1f : -1f;
-        // положительное значение "вправо" раздвигает руки в стороны
+        // плюс раздвигает руки в стороны, минус сдвигает к центру
         matrices.translate(side * c.handSide, c.handHeight, -c.handDistance);
         // масштаб вокруг того места, где находится рука
         matrices.translate(side * 0.56f, -0.52f, -0.72f);

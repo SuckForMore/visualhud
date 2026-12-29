@@ -76,7 +76,7 @@ public final class Effects {
         int steps = Math.max(1, (int) Math.ceil(length / 0.09));
         for (int i = 0; i <= steps; i++) {
             double t = (double) i / steps;
-            dust(client, color, 0.3f, x1 + (x2 - x1) * t, y1 + (y2 - y1) * t, z1 + (z2 - z1) * t, 1);
+            dust(client, color, 0.3f, x1 + (x2 - x1) * t, y1 + (y2 - y1) * t, z1 + (z2 - z1) * t, 2);
         }
     }
 

@@ -49,7 +49,7 @@ public class MenuScreen extends Screen {
                     d -> c.boxTicks = Math.max(10, Math.min(100, c.boxTicks + d * 10)));
         } else {
             toggle(rows, "Включено", () -> c.hands, () -> c.hands = !c.hands);
-            cycle(rows, "Ближе / дальше вбок", () -> format(c.handSide), d -> c.handSide = step(c.handSide, d, -1f, 1f));
+            cycle(rows, "Руки в стороны", () -> format(c.handSide), d -> c.handSide = step(c.handSide, d, -1f, 1f));
             cycle(rows, "Ниже / выше", () -> format(c.handHeight), d -> c.handHeight = step(c.handHeight, d, -1f, 1f));
             cycle(rows, "Дистанция", () -> format(c.handDistance), d -> c.handDistance = step(c.handDistance, d, -0.5f, 1.5f));
             cycle(rows, "Размер", () -> format(c.handScale), d -> c.handScale = step(c.handScale, d, 0.3f, 2f));
