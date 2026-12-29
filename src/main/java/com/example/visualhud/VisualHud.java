@@ -4,27 +4,28 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.render.RenderTickCounter;
 import net.minecraft.client.util.InputUtil;
+import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.Items;
 import net.minecraft.util.ActionResult;
+import net.minecraft.util.Hand;
 import net.minecraft.util.Identifier;
 import org.lwjgl.glfw.GLFW;
-
-import java.util.HashMap;
-import java.util.Map;
 
 public class VisualHud implements ClientModInitializer {
     private static final int TARGET_KEEP_TICKS = 60;
     public static KeyBinding menuKey;
 
-    private PlayerEntity target;
+    private LivingEntity target;
     private int targetTicks;
-    private final Map<PlayerEntity, Integer> hits = new HashMap<>(); // игрок -> тиков после удара
+    private boolean middleWasDown;
 
     @Override
     public void onInitializeClient() {
@@ -33,18 +34,23 @@ public class VisualHud implements ClientModInitializer {
                 "key.visualhud.menu", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, KeyBinding.Category.MISC));
 
         AttackEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
-            if (world.isClient() && entity instanceof PlayerEntity victim && !player.isSpectator()) {
+            if (world.isClient() && entity instanceof LivingEntity victim && wanted(victim) && !player.isSpectator()) {
                 setTarget(victim);
-                hits.put(victim, 0);
+                Fx.HITS.put(victim, 0);
             }
             return ActionResult.PASS;
         });
         ClientTickEvents.END_CLIENT_TICK.register(this::tick);
+        WorldRenderEvents.END_EXTRACTION.register(context -> drawWorld());
         HudElementRegistry.addLast(Identifier.of("visualhud", "hud"), this::render);
     }
 
-    private void setTarget(PlayerEntity player) {
-        target = player;
+    private static boolean wanted(LivingEntity e) {
+        return e instanceof PlayerEntity || Config.INSTANCE.affectMobs;
+    }
+
+    private void setTarget(LivingEntity e) {
+        target = e;
         targetTicks = TARGET_KEEP_TICKS;
     }
 
@@ -54,12 +60,13 @@ public class VisualHud implements ClientModInitializer {
         }
         if (client.world == null || client.player == null) {
             target = null;
-            hits.clear();
+            Fx.HITS.clear();
             return;
         }
+        pearl(client);
         if (client.isPaused()) return;
 
-        if (client.targetedEntity instanceof PlayerEntity looked && !looked.isInvisible()) {
+        if (client.targetedEntity instanceof LivingEntity looked && wanted(looked) && !looked.isInvisible()) {
             setTarget(looked);
         } else if (targetTicks > 0) {
             targetTicks--;
@@ -67,28 +74,64 @@ public class VisualHud implements ClientModInitializer {
         if (target != null && (targetTicks <= 0 || !isPresent(client, target))) target = null;
 
         Config c = Config.INSTANCE;
-        hits.entrySet().removeIf(entry -> {
-            PlayerEntity player = entry.getKey();
+        Fx.HITS.entrySet().removeIf(entry -> {
+            LivingEntity e = entry.getKey();
             int age = entry.getValue();
-            if (!isPresent(client, player) || (age >= c.auraTicks && age >= c.boxTicks)) return true;
-            if (c.aura && age < c.auraTicks) Effects.aura(client, player, age);
-            if (c.hitBox && age < c.boxTicks && !player.isInvisible()) Effects.box(client, player);
+            if (!isPresent(client, e) || (age >= c.auraSeconds * 20 && age >= c.boxSeconds * 20)) return true;
+            if (c.aura && age < c.auraSeconds * 20) Effects.vanillaTick(client, e, age);
             entry.setValue(age + 1);
             return false;
         });
     }
 
-    private boolean isPresent(MinecraftClient client, PlayerEntity player) {
-        return player.isAlive() && client.world.getEntityById(player.getId()) == player;
+    private void drawWorld() {
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (client.world == null) return;
+        Config c = Config.INSTANCE;
+        float progress = client.getRenderTickCounter().getTickProgress(false);
+        Fx.HITS.forEach((e, ticks) -> {
+            if (e.isInvisible()) return;
+            float age = Math.max(0, ticks - 1 + progress);
+            float auraLife = c.auraSeconds * 20, boxLife = c.boxSeconds * 20;
+            if (c.aura && age < auraLife) Effects.draw(e, progress, age, auraLife);
+            if (c.hitBox && age < boxLife) Effects.box(e, progress, age, boxLife);
+        });
+    }
+
+    /** Бросок эндер-жемчуга по нажатию колёсика: из левой руки или хотбара. */
+    private void pearl(MinecraftClient client) {
+        boolean down = GLFW.glfwGetMouseButton(client.getWindow().getHandle(), GLFW.GLFW_MOUSE_BUTTON_MIDDLE) == GLFW.GLFW_PRESS;
+        boolean pressed = down && !middleWasDown;
+        middleWasDown = down;
+        if (pressed && client.currentScreen == null) throwPearl(client);
+    }
+
+    public static void throwPearl(MinecraftClient client) {
+        if (!Config.INSTANCE.middlePearl || client.player.isSpectator()) return;
+        if (client.player.getOffHandStack().isOf(Items.ENDER_PEARL)) {
+            client.interactionManager.interactItem(client.player, Hand.OFF_HAND);
+            client.player.swingHand(Hand.OFF_HAND);
+            return;
+        }
+        for (int slot = 0; slot < 9; slot++) {
+            if (!client.player.getInventory().getStack(slot).isOf(Items.ENDER_PEARL)) continue;
+            int previous = client.player.getInventory().getSelectedSlot();
+            client.player.getInventory().setSelectedSlot(slot);
+            client.interactionManager.interactItem(client.player, Hand.MAIN_HAND);
+            client.player.swingHand(Hand.MAIN_HAND);
+            client.player.getInventory().setSelectedSlot(previous);
+            return;
+        }
+    }
+
+    private boolean isPresent(MinecraftClient client, LivingEntity e) {
+        return e.isAlive() && client.world.getEntityById(e.getId()) == e;
     }
 
     private void render(DrawContext ctx, RenderTickCounter counter) {
         MinecraftClient client = MinecraftClient.getInstance();
         // в меню худ рисует само меню
         if (client.player == null || client.options.hudHidden || client.currentScreen instanceof MenuScreen) return;
-        Config c = Config.INSTANCE;
-        if (c.watermark) Hud.watermark(ctx, client);
-        if (c.armorHud) Hud.armor(ctx, client, false);
-        if (c.targetHud) Hud.target(ctx, client, target, false);
+        Hud.all(ctx, client, target, false);
     }
 }

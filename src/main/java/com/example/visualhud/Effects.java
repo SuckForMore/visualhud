@@ -2,107 +2,216 @@ package com.example.visualhud;
 
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.particle.Particle;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.particle.DustParticleEffect;
+import net.minecraft.client.render.DrawStyle;
+import net.minecraft.entity.LivingEntity;
 import net.minecraft.particle.ParticleEffect;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.util.math.Box;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.debug.gizmo.GizmoDrawing;
 
+/** Свои эффекты из линий и граней. Всё рисуется с проверкой глубины: сквозь стены не видно. */
 public final class Effects {
-    public static final String[] STYLES = {"Спирали", "Кольца", "Сфера", "Сердца", "Криты", "Огонь душ"};
-    public static final String[] COLOR_NAMES = {"Неон", "Пламя", "Яд", "Лёд", "Розовый"};
-    private static final int[][] COLORS = {
-            {0xB04CFF, 0x35E0FF}, {0xFF3030, 0xFFA020}, {0x40FF50, 0xC8FF30},
-            {0xFFFFFF, 0x80C8FF}, {0xFF50B0, 0xFFB0E0}};
-    public static final String[] BOX_NAMES = {"Белый", "Красный", "Зелёный", "Жёлтый"};
-    private static final int[] BOX_COLORS = {0xFFFFFF, 0xFF3030, 0x40FF50, 0xFFE040};
+    public static final String[] STYLES = {"Неон-кольца", "Ленты", "Кристаллы", "Молнии", "Ударная волна",
+            "Звёздный купол", "Сердца (MC)", "Криты (MC)", "Души (MC)"};
+    public static final String[] BOXES = {"Контур", "Заливка", "Уголки", "Белый квадрат", "Лучи", "Чамсы"};
+    public static final int FIRST_VANILLA = 6;
 
     private Effects() {}
 
-    public static int mainColor() {
-        return COLORS[Math.floorMod(Config.INSTANCE.auraColor, COLORS.length)][0];
+    private static int argb(int rgb, float alpha) {
+        return ((int) (Math.max(0, Math.min(1, alpha)) * 255) << 24) | (rgb & 0xFFFFFF);
     }
 
-    public static void aura(MinecraftClient client, PlayerEntity p, int age) {
-        int[] c = COLORS[Math.floorMod(Config.INSTANCE.auraColor, COLORS.length)];
-        double h = p.getHeight();
-        double x = p.getX(), y = p.getY(), z = p.getZ();
+    private static void line(Vec3d a, Vec3d b, int color, float width) {
+        GizmoDrawing.line(a, b, color, width);
+    }
 
-        switch (Math.floorMod(Config.INSTANCE.auraStyle, STYLES.length)) {
-            case 0 -> { // спирали
+    private static void quad(Vec3d a, Vec3d b, Vec3d c, Vec3d d, int color) {
+        DrawStyle style = DrawStyle.filled(color);
+        GizmoDrawing.quad(a, b, c, d, style);
+        GizmoDrawing.quad(d, c, b, a, style); // видно с обеих сторон
+    }
+
+    private static Vec3d polar(Vec3d center, double radius, double angle, double dy) {
+        return center.add(Math.cos(angle) * radius, dy, Math.sin(angle) * radius);
+    }
+
+    private static void ring(Vec3d center, double radius, int color, float width, double from, double sweep) {
+        int n = 32;
+        for (int i = 0; i < n; i++) {
+            line(polar(center, radius, from + sweep * i / n, 0),
+                    polar(center, radius, from + sweep * (i + 1) / n, 0), color, width);
+        }
+    }
+
+    /** Кадровая отрисовка. age и life в тиках (дробные). */
+    public static void draw(LivingEntity e, float tickProgress, float age, float life) {
+        Config c = Config.INSTANCE;
+        int style = Math.floorMod(c.auraStyle, STYLES.length);
+        if (style >= FIRST_VANILLA) return;
+
+        Vec3d base = e.getLerpedPos(tickProgress);
+        double h = e.getHeight();
+        double size = c.auraSize * Math.max(0.6, e.getWidth() / 0.6);
+        double t = age * c.auraSpeed;
+        float fade = Math.min(1f, Math.min(age / 3f, (life - age) / 6f));
+        int c1 = argb(c.auraColor1, fade), c2 = argb(c.auraColor2, fade);
+        float w = c.lineWidth;
+
+        switch (style) {
+            case 0 -> { // три наклоняющихся кольца со свечением
+                for (int i = 0; i < 3; i++) {
+                    double y = h * (0.5 + 0.45 * Math.sin(t * 0.18 + i * 2.1));
+                    Vec3d center = base.add(0, y, 0);
+                    int col = i % 2 == 0 ? c.auraColor1 : c.auraColor2;
+                    ring(center, 0.75 * size, argb(col, fade * 0.25f), w * 3, 0, Math.PI * 2);
+                    ring(center, 0.75 * size, argb(col, fade), w, 0, Math.PI * 2);
+                }
+            }
+            case 1 -> { // две ленты-спирали с затухающим хвостом
                 for (int strand = 0; strand < 2; strand++) {
-                    for (int i = 0; i < 4; i++) {
-                        double t = age + i / 4.0;
-                        double a = t * 0.55 + strand * Math.PI;
-                        dust(client, c[strand], 0.8f, x + Math.cos(a) * 0.7, y + (t % 14) / 14.0 * h,
-                                z + Math.sin(a) * 0.7, 3);
+                    int col = strand == 0 ? c.auraColor1 : c.auraColor2;
+                    Vec3d prevLow = null, prevHigh = null;
+                    for (int i = 0; i <= 24; i++) {
+                        double a = t * 0.3 + strand * Math.PI - i * 0.17;
+                        double y = h * (0.5 + 0.45 * Math.sin(t * 0.12 - i * 0.07 + strand));
+                        Vec3d low = polar(base, 0.75 * size, a, y - 0.07);
+                        Vec3d high = polar(base, 0.75 * size, a, y + 0.07);
+                        if (prevLow != null) quad(prevLow, low, high, prevHigh, argb(col, fade * (1 - i / 25f)));
+                        prevLow = low;
+                        prevHigh = high;
                     }
                 }
-                ring(client, c, x, y + 0.05, z, 0.9, age);
             }
-            case 1 -> { // кольца, бегущие вверх и вниз
-                double wave = (Math.sin(age * 0.35) + 1) / 2;
-                ring(client, c, x, y + wave * h, z, 0.75, age);
-                ring(client, c, x, y + (1 - wave) * h, z, 0.75, -age);
-            }
-            case 2 -> { // сфера
-                for (int i = 0; i < 40; i++) {
-                    double v = 1 - 2 * (i + 0.5) / 40;
-                    double r = Math.sqrt(1 - v * v);
-                    double a = i * 2.39996 + age * 0.2;
-                    dust(client, c[i % 2], 0.5f, x + Math.cos(a) * r * 1.2, y + h / 2 + v * 1.2,
-                            z + Math.sin(a) * r * 1.2, 2);
+            case 2 -> { // кристаллы на орбите
+                for (int i = 0; i < 6; i++) {
+                    double a = t * 0.15 + i * Math.PI / 3;
+                    Vec3d m = polar(base, 0.95 * size, a, h * 0.55 + Math.sin(t * 0.2 + i) * 0.35);
+                    crystal(m, 0.11 * size, 0.22 * size, i % 2 == 0 ? c.auraColor1 : c.auraColor2, fade, w * 0.6f);
                 }
             }
-            case 3 -> orbit(client, ParticleTypes.HEART, x, y + h * 0.7, z, age, 3, 4);
-            case 4 -> orbit(client, ParticleTypes.CRIT, x, y + h * 0.5, z, age, 1, 5);
-            default -> orbit(client, ParticleTypes.SOUL_FIRE_FLAME, x, y + h * 0.3, z, age, 1, 6);
+            case 3 -> { // молнии
+                int frame = (int) (t / 2);
+                for (int bolt = 0; bolt < 5; bolt++) {
+                    double a = bolt * Math.PI * 2 / 5 + frame * 0.9;
+                    Vec3d prev = polar(base, 0.5 * size, a, h * 1.15);
+                    for (int s = 1; s <= 6; s++) {
+                        double jitter = Math.sin(frame * 13.1 + bolt * 7.7 + s * 3.3);
+                        Vec3d next = polar(base, (0.6 + jitter * 0.3) * size, a + jitter * 0.4, h * 1.15 * (1 - s / 6.0));
+                        line(prev, next, argb(c.auraColor1, fade * 0.3f), w * 3);
+                        line(prev, next, c2, w);
+                        prev = next;
+                    }
+                }
+            }
+            case 4 -> { // расходящиеся круги по земле
+                for (int i = 0; i < 3; i++) {
+                    double p = (t / 16.0 + i / 3.0) % 1.0;
+                    Vec3d center = base.add(0, 0.04 + i * 0.005, 0);
+                    ring(center, 0.3 + p * 2.0 * size, argb(c.auraColor1, fade * (float) (1 - p)), w * 2, 0, Math.PI * 2);
+                    ring(center, 0.2 + p * 1.7 * size, argb(c.auraColor2, fade * (float) (1 - p)), w, 0, Math.PI * 2);
+                }
+            }
+            default -> { // купол из звёздочек
+                Vec3d mid = base.add(0, h / 2, 0);
+                for (int i = 0; i < 28; i++) {
+                    double v = 1 - 2 * (i + 0.5) / 28;
+                    double r = Math.sqrt(1 - v * v);
+                    double a = i * 2.39996 + t * 0.08;
+                    Vec3d s = mid.add(Math.cos(a) * r * 1.25 * size, v * h * 0.65, Math.sin(a) * r * 1.25 * size);
+                    double len = 0.05 + 0.04 * Math.sin(t * 0.4 + i);
+                    int col = i % 2 == 0 ? c1 : c2;
+                    line(s.add(-len, 0, 0), s.add(len, 0, 0), col, w);
+                    line(s.add(0, -len, 0), s.add(0, len, 0), col, w);
+                    line(s.add(0, 0, -len), s.add(0, 0, len), col, w);
+                }
+            }
+        }
+        if (style != 4) ring(base.add(0, 0.03, 0), 0.9 * size, c1, w, t * 0.1, Math.PI * 1.5);
+    }
+
+    private static void crystal(Vec3d m, double r, double h, int color, float fade, float width) {
+        Vec3d top = m.add(0, h, 0), bottom = m.add(0, -h, 0);
+        Vec3d[] mid = {m.add(r, 0, 0), m.add(0, 0, r), m.add(-r, 0, 0), m.add(0, 0, -r)};
+        for (int i = 0; i < 4; i++) {
+            Vec3d a = mid[i], b = mid[(i + 1) % 4];
+            quad(a, b, top, top, argb(color, fade * 0.45f));
+            quad(a, b, bottom, bottom, argb(color, fade * 0.3f));
+            line(a, top, argb(color, fade), width);
+            line(a, bottom, argb(color, fade), width);
+            line(a, b, argb(color, fade), width);
         }
     }
 
-    /** Рамка из точек вокруг хитбокса игрока. */
-    public static void box(MinecraftClient client, PlayerEntity p) {
-        int color = BOX_COLORS[Math.floorMod(Config.INSTANCE.boxColor, BOX_COLORS.length)];
-        Box b = p.getBoundingBox().expand(0.05);
-        double[] xs = {b.minX, b.maxX}, ys = {b.minY, b.maxY}, zs = {b.minZ, b.maxZ};
-        for (double y : ys) for (double z : zs) line(client, color, b.minX, y, z, b.maxX, y, z);
-        for (double x : xs) for (double z : zs) line(client, color, x, b.minY, z, x, b.maxY, z);
-        for (double x : xs) for (double y : ys) line(client, color, x, y, b.minZ, x, y, b.maxZ);
-    }
-
-    private static void line(MinecraftClient client, int color, double x1, double y1, double z1,
-                             double x2, double y2, double z2) {
-        double length = Math.abs(x2 - x1) + Math.abs(y2 - y1) + Math.abs(z2 - z1);
-        int steps = Math.max(1, (int) Math.ceil(length / 0.09));
-        for (int i = 0; i <= steps; i++) {
-            double t = (double) i / steps;
-            dust(client, color, 0.3f, x1 + (x2 - x1) * t, y1 + (y2 - y1) * t, z1 + (z2 - z1) * t, 2);
+    /** Эффекты из частиц самой игры, вызываются раз в тик. */
+    public static void vanillaTick(MinecraftClient client, LivingEntity e, int age) {
+        int style = Math.floorMod(Config.INSTANCE.auraStyle, STYLES.length);
+        if (style < FIRST_VANILLA || age % 3 != 0) return;
+        ParticleEffect effect = style == 6 ? ParticleTypes.HEART
+                : style == 7 ? ParticleTypes.CRIT : ParticleTypes.SOUL_FIRE_FLAME;
+        for (int i = 0; i < 4; i++) {
+            double a = i * Math.PI / 2 + age * 0.3;
+            Particle p = client.particleManager.addParticle(effect, e.getX() + Math.cos(a) * 0.7,
+                    e.getY() + e.getHeight() * 0.6, e.getZ() + Math.sin(a) * 0.7, 0, 0, 0);
+            if (p != null) p.setMaxAge(8);
         }
     }
 
-    private static void ring(MinecraftClient client, int[] c, double x, double y, double z, double r, int age) {
-        for (int i = 0; i < 16; i++) {
-            double a = i * Math.PI / 8 + age * 0.15;
-            dust(client, c[i % 2], 0.5f, x + Math.cos(a) * r, y, z + Math.sin(a) * r, 2);
+    public static void box(LivingEntity e, float tickProgress, float age, float life) {
+        Config c = Config.INSTANCE;
+        int style = Math.floorMod(c.boxStyle, BOXES.length);
+        float fade = Math.min(1f, (life - age) / 5f);
+        int solid = argb(c.boxColor, fade), soft = argb(c.boxColor, fade * 0.35f);
+        float w = c.lineWidth;
+        Vec3d pos = e.getLerpedPos(tickProgress);
+        Box b = e.getBoundingBox().offset(pos.subtract(e.getX(), e.getY(), e.getZ())).expand(0.05);
+
+        switch (style) {
+            case 0 -> GizmoDrawing.box(b, DrawStyle.stroked(solid, w));
+            case 1 -> {
+                GizmoDrawing.box(b, DrawStyle.filled(soft));
+                GizmoDrawing.box(b, DrawStyle.stroked(solid, w));
+            }
+            case 2 -> {
+                double lx = (b.maxX - b.minX) * 0.3, ly = (b.maxY - b.minY) * 0.18, lz = (b.maxZ - b.minZ) * 0.3;
+                for (double x : new double[]{b.minX, b.maxX})
+                    for (double y : new double[]{b.minY, b.maxY})
+                        for (double z : new double[]{b.minZ, b.maxZ}) {
+                            Vec3d p = new Vec3d(x, y, z);
+                            line(p, p.add(x == b.minX ? lx : -lx, 0, 0), solid, w * 1.5f);
+                            line(p, p.add(0, y == b.minY ? ly : -ly, 0), solid, w * 1.5f);
+                            line(p, p.add(0, 0, z == b.minZ ? lz : -lz), solid, w * 1.5f);
+                        }
+            }
+            case 3 -> { // квадрат, повёрнутый к камере
+                Vec3d cam = MinecraftClient.getInstance().gameRenderer.getCamera().getCameraPos();
+                Vec3d mid = pos.add(0, e.getHeight() / 2, 0);
+                Vec3d look = mid.subtract(cam);
+                Vec3d side = new Vec3d(-look.z, 0, look.x).normalize();
+                double spin = age * 0.12;
+                double half = 0.45 * e.getHeight() / 1.8;
+                Vec3d up = new Vec3d(0, 1, 0);
+                Vec3d u = side.multiply(Math.cos(spin)).add(up.multiply(Math.sin(spin))).multiply(half);
+                Vec3d v = up.multiply(Math.cos(spin)).subtract(side.multiply(Math.sin(spin))).multiply(half);
+                Vec3d front = mid.subtract(look.normalize().multiply(e.getWidth() * 0.9));
+                Vec3d p1 = front.add(u).add(v), p2 = front.subtract(u).add(v);
+                Vec3d p3 = front.subtract(u).subtract(v), p4 = front.add(u).subtract(v);
+                line(p1, p2, solid, w * 1.5f);
+                line(p2, p3, solid, w * 1.5f);
+                line(p3, p4, solid, w * 1.5f);
+                line(p4, p1, solid, w * 1.5f);
+            }
+            case 4 -> { // лучи вверх вокруг врага
+                for (int i = 0; i < 10; i++) {
+                    double a = i * Math.PI / 5 + age * 0.08;
+                    Vec3d low = polar(pos, 0.65, a, 0);
+                    Vec3d high = polar(pos, 0.65, a, e.getHeight() * (0.8 + 0.4 * Math.sin(age * 0.4 + i)));
+                    line(low, high, soft, w * 4);
+                    line(low, high, solid, w);
+                }
+            }
+            default -> { } // чамсы красят саму модель, см. LivingEntityRendererMixin
         }
-    }
-
-    private static void orbit(MinecraftClient client, ParticleEffect effect, double x, double y, double z,
-                              int age, int every, int count) {
-        if (age % every != 0) return;
-        for (int i = 0; i < count; i++) {
-            double a = i * Math.PI * 2 / count + age * 0.3;
-            add(client, effect, x + Math.cos(a) * 0.7, y + Math.sin(age * 0.3 + i) * 0.3,
-                    z + Math.sin(a) * 0.7, 8);
-        }
-    }
-
-    private static void dust(MinecraftClient client, int color, float size, double x, double y, double z, int life) {
-        add(client, new DustParticleEffect(color, size), x, y, z, life);
-    }
-
-    private static void add(MinecraftClient client, ParticleEffect effect, double x, double y, double z, int life) {
-        Particle particle = client.particleManager.addParticle(effect, x, y, z, 0, 0, 0);
-        if (particle != null) particle.setMaxAge(life);
     }
 }

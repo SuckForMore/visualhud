@@ -2,6 +2,17 @@
   "required": true,
   "package": "com.example.visualhud.mixin",
   "compatibilityLevel": "JAVA_21",
-  "client": ["HeldItemRendererMixin"],
-  "injectors": { "defaultRequire": 1 }
+  "client": [
+    "HeldItemRendererMixin",
+    "GameRendererMixin",
+    "InGameHudMixin",
+    "TextVisitFactoryMixin",
+    "LivingEntityRendererMixin",
+    "LivingEntityRenderStateMixin",
+    "LivingEntityMixin",
+    "MinecraftClientMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
 }

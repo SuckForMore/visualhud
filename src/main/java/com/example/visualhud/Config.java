@@ -8,26 +8,41 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 public class Config {
-    public boolean targetHud = true;
-    public boolean armorHud = true;
-    public boolean aura = true;
+    // худ
+    public boolean targetHud = true, armorHud = true, effectsHud = true, watermark = true;
+    public int targetStyle = 0, armorStyle = 0, effectsStyle = 0, watermarkStyle = 0, watermarkFont = 0;
+    public float targetScale = 1f, armorScale = 1f, effectsScale = 1f, watermarkScale = 1f;
+    public String watermarkText = "ijdwthyou";
+    public boolean wmTime = true, wmFps = true;
+    public int accent = 0xB04CFF, hudAlpha = 176;
+    // позиции (-1 = по умолчанию)
+    public int targetX = -1, targetY = -1, armorX = -1, armorY = -1;
+    public int effectsX = -1, effectsY = -1, wmX = -1, wmY = -1;
+
+    // эффект удара
+    public boolean aura = true, affectMobs = false;
+    public int auraStyle = 0, auraColor1 = 0xB04CFF, auraColor2 = 0x35E0FF;
+    public float auraSeconds = 1.5f, auraSize = 1f, auraSpeed = 1f, lineWidth = 3f;
+    // выделение врага
     public boolean hitBox = true;
+    public int boxStyle = 0, boxColor = 0xFFFFFF;
+    public float boxSeconds = 1f;
+
+    // руки и анимации
     public boolean hands = false;
-    public boolean watermark = true;
+    public float handSide = 0f, handHeight = 0f, handDistance = 0f, handScale = 1f;
+    public int swingStyle = 0;
+    public float swingSlow = 1f;
 
-    public int auraStyle = 0;
-    public int auraColor = 0;
-    public int auraTicks = 30;
-    public int boxColor = 0;
-    public int boxTicks = 20;
+    // экран
+    public boolean customFov = false, stretch = false, hideScoreboard = false;
+    public int fov = 100, aspect = 0, windowPreset = 0;
 
-    public float handSide = 0f;
-    public float handHeight = 0f;
-    public float handDistance = 0f;
-    public float handScale = 1f;
-
-    // -1 = позиция по умолчанию
-    public int armorX = -1, armorY = -1, targetX = -1, targetY = -1;
+    // разное
+    public boolean streamer = false;
+    public String fakeName = "Player";
+    public boolean middlePearl = false;
+    public int menuStyle = 0;
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     public static Config INSTANCE = new Config();
@@ -58,5 +73,12 @@ public class Config {
     public void resetHands() {
         handSide = handHeight = handDistance = 0f;
         handScale = 1f;
+        swingStyle = 0;
+        swingSlow = 1f;
+    }
+
+    public void resetPositions() {
+        targetX = targetY = armorX = armorY = effectsX = effectsY = wmX = wmY = -1;
+        targetScale = armorScale = effectsScale = watermarkScale = 1f;
     }
 }

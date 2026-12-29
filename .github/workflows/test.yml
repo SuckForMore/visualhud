@@ -1,0 +1,38 @@
+name: test
+on:
+  push:
+    branches: [dev]
+permissions:
+  contents: write
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: 9.2.0 }
+      - name: Download fonts (SIL OFL)
+        run: |
+          base=https://raw.githubusercontent.com/google/fonts/main/ofl
+          dir=src/main/resources/assets/visualhud/font
+          curl -fsSL "$base/medievalsharp/MedievalSharp.ttf" -o "$dir/medievalsharp.ttf"
+          curl -fsSL "$base/unifrakturmaguntia/UnifrakturMaguntia-Book.ttf" -o "$dir/unifraktur.ttf"
+          curl -fsSL "$base/uncialantiqua/UncialAntiqua-Regular.ttf" -o "$dir/uncial.ttf"
+          curl -fsSL "$base/pressstart2p/PressStart2P-Regular.ttf" -o "$dir/pressstart.ttf"
+          for f in medievalsharp unifrakturmaguntia uncialantiqua pressstart2p; do curl -fsSL "$base/$f/OFL.txt" -o "$dir/OFL-$f.txt"; done
+      - name: Run the game
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri > /dev/null
+          set -o pipefail
+          xvfb-run -a -s "-screen 0 1280x720x24" gradle runClientGameTest --no-daemon 2>&1 | tee game.log
+      - name: Publish screenshots and log
+        if: always()
+        run: |
+          mkdir out
+          find . -path '*screenshots*' -name '*.png' -exec cp {} out/ \;
+          grep -nE 'error:|warning:.*(mixin|Mixin)|Exception|Caused by|^\s+at com\.example|Mixin|FAILED|BUILD|visualhud' game.log | head -300 > out/log.txt
+          cd out && git init -q && git checkout -qb ci-output && git add . && git -c user.name=ci -c user.email=ci@local commit -qm test
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-output

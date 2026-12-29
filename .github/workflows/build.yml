@@ -12,12 +12,15 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 9.2.0
-      - name: Download fantasy font (SIL OFL)
+      - name: Download fonts (SIL OFL)
         run: |
-          base=https://raw.githubusercontent.com/google/fonts/main/ofl/medievalsharp
+          base=https://raw.githubusercontent.com/google/fonts/main/ofl
           dir=src/main/resources/assets/visualhud/font
-          curl -fsSL "$base/MedievalSharp.ttf" -o "$dir/medievalsharp.ttf"
-          curl -fsSL "$base/OFL.txt" -o "$dir/OFL.txt"
+          curl -fsSL "$base/medievalsharp/MedievalSharp.ttf" -o "$dir/medievalsharp.ttf"
+          curl -fsSL "$base/unifrakturmaguntia/UnifrakturMaguntia-Book.ttf" -o "$dir/unifraktur.ttf"
+          curl -fsSL "$base/uncialantiqua/UncialAntiqua-Regular.ttf" -o "$dir/uncial.ttf"
+          curl -fsSL "$base/pressstart2p/PressStart2P-Regular.ttf" -o "$dir/pressstart.ttf"
+          for f in medievalsharp unifrakturmaguntia uncialantiqua pressstart2p; do curl -fsSL "$base/$f/OFL.txt" -o "$dir/OFL-$f.txt"; done
       - run: gradle build --no-daemon
       - uses: actions/upload-artifact@v4
         with:
