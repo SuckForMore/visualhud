@@ -12,6 +12,12 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 9.2.0
+      - name: Download fantasy font (SIL OFL)
+        run: |
+          base=https://raw.githubusercontent.com/google/fonts/main/ofl/medievalsharp
+          dir=src/main/resources/assets/visualhud/font
+          curl -fsSL "$base/MedievalSharp.ttf" -o "$dir/medievalsharp.ttf"
+          curl -fsSL "$base/OFL.txt" -o "$dir/OFL.txt"
       - run: gradle build --no-daemon
       - uses: actions/upload-artifact@v4
         with:

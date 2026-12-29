@@ -1,10 +1,11 @@
 {
   "schemaVersion": 1,
   "id": "visualhud",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "name": "Visual HUD",
   "description": "Target HUD, armor durability and hit aura",
   "environment": "client",
+  "mixins": ["visualhud.mixins.json"],
   "entrypoints": { "client": ["com.example.visualhud.VisualHud"] },
   "depends": {
     "fabricloader": ">=0.18.1",
