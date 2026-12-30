@@ -2,6 +2,7 @@ package com.example.visualhud.mixin;
 
 import com.example.visualhud.Config;
 import com.example.visualhud.MenuScreen;
+import com.example.visualhud.VisualHud;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.Camera;
 import net.minecraft.client.render.GameRenderer;
@@ -17,10 +18,14 @@ public class GameRendererMixin {
     private void visualhud$fov(Camera camera, float tickProgress, boolean changingFov,
                                CallbackInfoReturnable<Float> cir) {
         Config c = Config.INSTANCE;
-        if (!c.customFov || !changingFov) return;
-        // пропорция сохраняет приближение подзорной трубы и эффект бега
-        float base = MinecraftClient.getInstance().options.getFov().getValue();
-        cir.setReturnValue(Math.min(170f, cir.getReturnValue() * c.fov / base));
+        if (!changingFov) return;
+        float fov = cir.getReturnValue();
+        if (c.customFov) {
+            // пропорция сохраняет приближение подзорной трубы и эффект бега
+            fov = Math.min(170f, fov * c.fov / MinecraftClient.getInstance().options.getFov().getValue());
+        }
+        if (c.zoom && VisualHud.zoomKey.isPressed()) fov /= c.zoomFactor;
+        cir.setReturnValue(fov);
     }
 
     @Inject(method = "getBasicProjectionMatrix", at = @At("RETURN"))

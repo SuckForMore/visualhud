@@ -7,6 +7,7 @@ import net.minecraft.client.gui.hud.InGameHud;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.effect.StatusEffectInstance;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.text.Style;
@@ -16,7 +17,9 @@ import net.minecraft.util.Identifier;
 
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.List;
 
 public final class Hud {
@@ -30,9 +33,9 @@ public final class Hud {
     private static final EquipmentSlot[] SLOTS = {
             EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
 
-    public static final int TARGET = 0, ARMOR = 1, EFFECTS = 2, MARK = 3;
+    public static final int TARGET = 0, ARMOR = 1, EFFECTS = 2, MARK = 3, KEYS = 4, INFO = 5, COUNT = 6;
     /** x, y, ширина, высота каждого элемента на экране: для перетаскивания в меню. */
-    public static final int[][] BOUNDS = new int[4][4];
+    public static final int[][] BOUNDS = new int[7][4];
 
     private Hud() {}
 
@@ -43,6 +46,9 @@ public final class Hud {
         if (c.armorHud) armor(ctx, client, preview);
         if (c.effectsHud) effects(ctx, client, preview);
         if (c.targetHud) target(ctx, client, target == null && preview ? client.player : target);
+        if (c.keystrokes) keys(ctx, client);
+        if (c.infoHud) info(ctx, client);
+        if (c.counters) counters(ctx, client, preview);
     }
 
     /** Запоминает границы и сдвигает матрицу в левый верхний угол элемента с его масштабом. */
@@ -89,6 +95,158 @@ public final class Hud {
     private static void bar(DrawContext ctx, int x, int y, int w, int h, float ratio, int color) {
         ctx.fill(x, y, x + w, y + h, 0xFF303038);
         ctx.fill(x, y, x + (int) (w * ratio), y + h, color);
+    }
+
+    // ===== PvP / PvE =====
+    private static final Deque<Long> LEFT = new ArrayDeque<>(), RIGHT = new ArrayDeque<>();
+    private static boolean leftWas, rightWas;
+
+    private static int cps(Deque<Long> clicks, boolean down, boolean was) {
+        long now = System.currentTimeMillis();
+        if (down && !was) clicks.add(now);
+        while (!clicks.isEmpty() && now - clicks.peekFirst() > 1000) clicks.removeFirst();
+        return clicks.size();
+    }
+
+    private static void key(DrawContext ctx, int x, int y, int w, int h, String label, boolean down) {
+        ctx.fill(x, y, x + w, y + h, down ? accent() : bg());
+        str(ctx, label, x + (w - width(label)) / 2, y + (h - 8) / 2, 0xFFFFFFFF);
+    }
+
+    private static void keys(DrawContext ctx, MinecraftClient client) {
+        Config c = Config.INSTANCE;
+        boolean attack = client.options.attackKey.isPressed(), use = client.options.useKey.isPressed();
+        int l = cps(LEFT, attack, leftWas), r = cps(RIGHT, use, rightWas);
+        leftWas = attack;
+        rightWas = use;
+
+        begin(ctx, KEYS, c.keysX < 0 ? 6 : c.keysX, c.keysY < 0 ? ctx.getScaledWindowHeight() - 84 : c.keysY,
+                64, 78, c.keysScale);
+        key(ctx, 22, 0, 20, 20, "W", client.options.forwardKey.isPressed());
+        key(ctx, 0, 22, 20, 20, "A", client.options.leftKey.isPressed());
+        key(ctx, 22, 22, 20, 20, "S", client.options.backKey.isPressed());
+        key(ctx, 44, 22, 20, 20, "D", client.options.rightKey.isPressed());
+        key(ctx, 0, 44, 31, 20, "L " + l, attack);
+        key(ctx, 33, 44, 31, 20, "R " + r, use);
+        key(ctx, 0, 66, 64, 12, "___", client.options.jumpKey.isPressed());
+        end(ctx);
+    }
+
+    private static void info(DrawContext ctx, MinecraftClient client) {
+        Config c = Config.INSTANCE;
+        List<String> lines = new ArrayList<>();
+        if (c.showCoords) {
+            var p = client.player.getBlockPos();
+            String dir = switch (client.player.getHorizontalFacing()) {
+                case NORTH -> "Север";
+                case SOUTH -> "Юг";
+                case WEST -> "Запад";
+                default -> "Восток";
+            };
+            lines.add("XYZ " + p.getX() + " " + p.getY() + " " + p.getZ());
+            lines.add(dir);
+        }
+        if (c.showPing && client.getNetworkHandler() != null) {
+            var entry = client.getNetworkHandler().getPlayerListEntry(client.player.getUuid());
+            if (entry != null) lines.add("Пинг " + entry.getLatency() + " мс");
+        }
+        if (lines.isEmpty()) return;
+        int w = 0;
+        for (String line : lines) w = Math.max(w, width(line) + 10);
+        int height = lines.size() * 11 + 5;
+        begin(ctx, INFO, c.infoX < 0 ? 6 : c.infoX, c.infoY < 0 ? 26 : c.infoY, w, height, c.infoScale);
+        panel(ctx, 0, 0, w, height);
+        ctx.fill(0, 0, 2, height, accent());
+        for (int i = 0; i < lines.size(); i++) str(ctx, lines.get(i), 6, 4 + i * 11, 0xFFFFFFFF);
+        end(ctx);
+    }
+
+    private static void counters(DrawContext ctx, MinecraftClient client, boolean preview) {
+        Config c = Config.INSTANCE;
+        Item[] types = {Items.TOTEM_OF_UNDYING, Items.GOLDEN_APPLE, Items.ENDER_PEARL, Items.ARROW};
+        List<ItemStack> found = new ArrayList<>();
+        List<Integer> amounts = new ArrayList<>();
+        var inventory = client.player.getInventory();
+        for (Item type : types) {
+            int total = 0;
+            for (int i = 0; i < inventory.size(); i++) {
+                ItemStack s = inventory.getStack(i);
+                if (s.isOf(type)) total += s.getCount();
+            }
+            if (total > 0 || preview) {
+                found.add(new ItemStack(type));
+                amounts.add(total);
+            }
+        }
+        if (found.isEmpty()) return;
+        int w = found.size() * 24;
+        begin(ctx, COUNT, c.countX < 0 ? ctx.getScaledWindowWidth() / 2 + 96 : c.countX,
+                c.countY < 0 ? ctx.getScaledWindowHeight() - 30 : c.countY, w, 28, c.countScale);
+        for (int i = 0; i < found.size(); i++) {
+            panel(ctx, i * 24, 0, 23, 28);
+            ctx.drawItem(found.get(i), i * 24 + 4, 2);
+            String n = String.valueOf(amounts.get(i));
+            str(ctx, n, i * 24 + (23 - width(n)) / 2, 19, 0xFFFFFFFF);
+        }
+        end(ctx);
+    }
+
+    /** Свой прицел, серия ударов и предупреждения по центру экрана. */
+    public static void overlay(DrawContext ctx, MinecraftClient client, int combo) {
+        Config c = Config.INSTANCE;
+        int cx = ctx.getScaledWindowWidth() / 2, cy = ctx.getScaledWindowHeight() / 2;
+        if (c.crosshair > 0 && client.options.getPerspective().isFirstPerson()) crosshair(ctx, cx, cy);
+        if (c.combo && combo > 1) {
+            String s = "Серия x" + combo;
+            str(ctx, s, cx - width(s) / 2, cy + 14, accent());
+        }
+        if (!c.warnings) return;
+        int y = cy - 34;
+        if (client.player.getHealth() <= 6 && !client.player.isCreative()) {
+            String s = "Мало здоровья!";
+            str(ctx, s, cx - width(s) / 2, y, 0xFFFF4040);
+            y -= 11;
+        }
+        for (EquipmentSlot slot : SLOTS) {
+            ItemStack stack = client.player.getEquippedStack(slot);
+            if (stack.isDamageable() && stack.getMaxDamage() - stack.getDamage() < stack.getMaxDamage() / 10) {
+                String s = "Броня вот-вот сломается!";
+                str(ctx, s, cx - width(s) / 2, y, 0xFFFFC030);
+                break;
+            }
+        }
+    }
+
+    private static void crosshair(DrawContext ctx, int x, int y) {
+        Config c = Config.INSTANCE;
+        int color = 0xFF000000 | c.crossColor;
+        ctx.getMatrices().pushMatrix();
+        ctx.getMatrices().translate(x, y);
+        ctx.getMatrices().scale(c.crossSize, c.crossSize);
+        switch (c.crosshair) {
+            case 1 -> ctx.fill(-1, -1, 1, 1, color);
+            case 2 -> {
+                ctx.fill(-6, -1, -2, 1, color);
+                ctx.fill(2, -1, 6, 1, color);
+                ctx.fill(-1, -6, 1, -2, color);
+                ctx.fill(-1, 2, 1, 6, color);
+            }
+            case 3 -> {
+                for (int i = 0; i < 48; i++) {
+                    double a = i * Math.PI / 24;
+                    int px = (int) Math.round(Math.cos(a) * 5), py = (int) Math.round(Math.sin(a) * 5);
+                    ctx.fill(px, py, px + 1, py + 1, color);
+                }
+                ctx.fill(0, 0, 1, 1, color);
+            }
+            default -> {
+                for (int i = 0; i < 5; i++) {
+                    ctx.fill(-i - 1, i, -i + 1, i + 1, color);
+                    ctx.fill(i - 1, i, i + 1, i + 1, color);
+                }
+            }
+        }
+        ctx.getMatrices().popMatrix();
     }
 
     // ===== Ватермарк =====

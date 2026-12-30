@@ -16,4 +16,9 @@ public class InGameHudMixin {
     private void visualhud$hideScoreboard(DrawContext context, RenderTickCounter counter, CallbackInfo ci) {
         if (Config.INSTANCE.hideScoreboard) ci.cancel();
     }
+
+    @Inject(method = "renderCrosshair", at = @At("HEAD"), cancellable = true)
+    private void visualhud$ownCrosshair(DrawContext context, RenderTickCounter counter, CallbackInfo ci) {
+        if (Config.INSTANCE.crosshair > 0) ci.cancel();
+    }
 }

@@ -1,5 +1,6 @@
 package com.example.visualhud;
 
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
@@ -18,22 +19,25 @@ import java.util.function.Supplier;
 
 public class MenuScreen extends Screen {
     public static final String[] MENU_STYLES = {"Боковая", "Вкладки", "Шторка"};
-    public static final String[] TABS = {"Худ", "Удар", "Враг", "Руки", "Экран", "Разное"};
+    public static final String[] TABS = {"Худ", "Удар", "Враг", "Руки", "Экран", "PvP", "Разное"};
+    public static final String[] CROSSHAIRS = {"Обычный", "Точка", "Крест", "Круг", "Уголок"};
     public static final String[] SWINGS = {"Обычный", "Вращение", "Рубящий", "Выпад", "Вниз", "Оборот"};
     public static final String[] ASPECTS = {"4:3", "5:4", "16:10", "1:1", "21:9"};
     public static final float[] ASPECT_VALUES = {4f / 3, 5f / 4, 16f / 10, 1f, 21f / 9};
     private static final int[][] WINDOWS = {{1280, 720}, {1600, 900}, {1920, 1080}, {1024, 768}, {1280, 960}};
-    private static final int ROW = 18, WHEEL = 40;
+    private static final int ROW = 18, WHEEL = 40, OPTION = 14;
     public static int tab = 0;
 
-    private enum Kind { HEADER, TOGGLE, SLIDER, CYCLE, COLOR, TEXT, BUTTON }
+    private enum Kind { HEADER, TOGGLE, SLIDER, DROPDOWN, COLOR, TEXT, BUTTON }
 
     private static final class Item {
         Kind kind;
         String label;
         Supplier<String> value;
         Runnable action;
-        Consumer<Integer> step;
+        String[] options;
+        Supplier<Integer> getI;
+        Consumer<Integer> setI;
         float min, max, inc;
         Supplier<Float> getF;
         Consumer<Float> setF;
@@ -44,14 +48,17 @@ public class MenuScreen extends Screen {
         BooleanSupplier on;
     }
 
-    private int scroll;
+    private int scroll, dropScroll, dropAnchor;
+    private Item dropdown;
     private int dragHud = -1, grabX, grabY;
     private Item dragSlider, editing, picking;
     private boolean dragWheel, dragValue, binding;
+    private double lastClickY;
     private float hue, sat, val;
 
     public MenuScreen() {
-        super(Text.literal("Visual HUD"));
+        super(Text.literal("Ijdwth"));
+        Theme.reload();
     }
 
     // ===== Содержимое вкладок =====
@@ -85,9 +92,10 @@ public class MenuScreen extends Screen {
     }
 
     private static void cycle(String label, String[] names, Supplier<Integer> get, Consumer<Integer> set) {
-        Item i = add(Kind.CYCLE, label);
-        i.value = () -> names[Math.floorMod(get.get(), names.length)];
-        i.step = d -> set.accept(Math.floorMod(get.get() + d, names.length));
+        Item i = add(Kind.DROPDOWN, label);
+        i.options = names;
+        i.getI = get;
+        i.setI = set;
     }
 
     private static void color(String label, Supplier<Integer> get, Consumer<Integer> set) {
@@ -156,7 +164,7 @@ public class MenuScreen extends Screen {
                 cycle("Вид", Effects.BOXES, () -> c.boxStyle, v -> c.boxStyle = v);
                 color("Цвет", () -> c.boxColor, v -> c.boxColor = v);
                 slider("Секунды", 0.5f, 5f, 0.1f, () -> c.boxSeconds, v -> c.boxSeconds = v);
-                header("Сквозь стены не видно");
+                slider("Размер значка", 0.5f, 2f, 0.05f, () -> c.markerSize, v -> c.markerSize = v);
             }
             case 3 -> {
                 header("Положение рук");
@@ -188,6 +196,28 @@ public class MenuScreen extends Screen {
                 header("Интерфейс");
                 toggle("Убрать scoreboard", () -> c.hideScoreboard, () -> c.hideScoreboard = !c.hideScoreboard);
             }
+            case 5 -> {
+                header("Клавиши и CPS");
+                toggle("Показывать", () -> c.keystrokes, () -> c.keystrokes = !c.keystrokes);
+                slider("Размер", 0.5f, 2.5f, 0.05f, () -> c.keysScale, v -> c.keysScale = v);
+                header("Инфо");
+                toggle("Инфо-панель", () -> c.infoHud, () -> c.infoHud = !c.infoHud);
+                toggle("Координаты", () -> c.showCoords, () -> c.showCoords = !c.showCoords);
+                toggle("Пинг", () -> c.showPing, () -> c.showPing = !c.showPing);
+                slider("Размер", 0.5f, 2.5f, 0.05f, () -> c.infoScale, v -> c.infoScale = v);
+                header("Бой");
+                toggle("Счётчики предметов", () -> c.counters, () -> c.counters = !c.counters);
+                slider("Размер", 0.5f, 2.5f, 0.05f, () -> c.countScale, v -> c.countScale = v);
+                toggle("Серия ударов", () -> c.combo, () -> c.combo = !c.combo);
+                toggle("Предупреждения", () -> c.warnings, () -> c.warnings = !c.warnings);
+                header("Прицел");
+                cycle("Вид", CROSSHAIRS, () -> c.crosshair, v -> c.crosshair = v);
+                color("Цвет", () -> c.crossColor, v -> c.crossColor = v);
+                slider("Размер", 0.5f, 3f, 0.1f, () -> c.crossSize, v -> c.crossSize = v);
+                header("Приближение (клавиша C)");
+                toggle("Включено", () -> c.zoom, () -> c.zoom = !c.zoom);
+                slider("Кратность", 2f, 10f, 0.5f, () -> c.zoomFactor, v -> c.zoomFactor = v);
+            }
             default -> {
                 header("Стример-мод");
                 toggle("Скрывать мой ник", () -> c.streamer, () -> {
@@ -198,7 +228,8 @@ public class MenuScreen extends Screen {
                 header("Перл");
                 toggle("Перл на колёсико", () -> c.middlePearl, () -> c.middlePearl = !c.middlePearl);
                 header("Меню");
-                cycle("Вид меню", MENU_STYLES, () -> c.menuStyle, v -> c.menuStyle = v);
+                cycle("Стиль меню", Theme.names(), () -> c.menuTheme, v -> c.menuTheme = v);
+                cycle("Расположение", MENU_STYLES, () -> c.menuStyle, v -> c.menuStyle = v);
                 button("Клавиша меню", () -> binding ? "Нажми клавишу..."
                         : VisualHud.menuKey.getBoundKeyLocalizedText().getString(), () -> binding = true);
                 button("Вернуть правый Shift", () -> "Сброс", () -> bind(InputUtil.Type.KEYSYM
@@ -220,12 +251,24 @@ public class MenuScreen extends Screen {
         return Math.floorMod(Config.INSTANCE.menuStyle, MENU_STYLES.length);
     }
 
+    private Theme theme() {
+        return Theme.get(Config.INSTANCE.menuTheme);
+    }
+
+    /** Ширина картинки рядом с окном, 0 если у стиля её нет или не хватает места. */
+    private int artWidth() {
+        if (theme().art(client) == null) return 0;
+        int window = style() == 0 ? 310 : style() == 1 ? 290 : 216;
+        int free = Math.min(110, width - window - 4);
+        return free >= 50 ? free : 0;
+    }
+
     /** x, y, w, h всего окна меню. */
     private int[] window() {
         int h = Math.min(height - 16, 220);
         return switch (style()) {
-            case 0 -> new int[]{(width - 310) / 2, (height - h) / 2, 310, h};
-            case 1 -> new int[]{(width - 250) / 2, (height - h) / 2, 250, h};
+            case 0 -> new int[]{(width - 310 - artWidth()) / 2, (height - h) / 2, 310, h};
+            case 1 -> new int[]{(width - 290 - artWidth()) / 2, (height - h) / 2, 290, h};
             default -> new int[]{width - 216, 0, 216, height};
         };
     }
@@ -234,9 +277,9 @@ public class MenuScreen extends Screen {
     private int[] list() {
         int[] w = window();
         return switch (style()) {
-            case 0 -> new int[]{w[0] + 66, w[1] + 20, w[2] - 70, w[3] - 34};
-            case 1 -> new int[]{w[0] + 4, w[1] + 40, w[2] - 8, w[3] - 54};
-            default -> new int[]{w[0] + 4, w[1] + 58, w[2] - 8, w[3] - 72};
+            case 0 -> new int[]{w[0] + 66, w[1] + 20, w[2] - 72, w[3] - 28};
+            case 1 -> new int[]{w[0] + 6, w[1] + 40, w[2] - 12, w[3] - 48};
+            default -> new int[]{w[0] + 6, w[1] + 76, w[2] - 12, w[3] - 84};
         };
     }
 
@@ -244,9 +287,34 @@ public class MenuScreen extends Screen {
         int[] w = window();
         return switch (style()) {
             case 0 -> new int[]{w[0] + 4, w[1] + 20 + i * 20, 58, 18};
-            case 1 -> new int[]{w[0] + 4 + i * ((w[2] - 8) / TABS.length), w[1] + 20, (w[2] - 8) / TABS.length, 18};
-            default -> new int[]{w[0] + 4 + (i % 3) * 69, w[1] + 20 + (i / 3) * 18, 68, 16};
+            case 1 -> new int[]{w[0] + 5 + i * ((w[2] - 10) / TABS.length), w[1] + 20, (w[2] - 10) / TABS.length, 18};
+            default -> new int[]{w[0] + 5 + (i % 3) * 69, w[1] + 20 + (i / 3) * 18, 68, 16};
         };
+    }
+
+    /** Центр строки с таким названием на открытой вкладке (для автотеста). */
+    public int[] centerOf(String label) {
+        List<Item> all = build();
+        int[] l = list();
+        for (int i = 0; i < all.size(); i++) {
+            if (all.get(i).label.equals(label)) return new int[]{l[0] + l[2] - 60, l[1] - scroll + i * ROW + ROW / 2};
+        }
+        return null;
+    }
+
+    public int[] pickerCenter() {
+        int[] p = picker();
+        return new int[]{p[0] + 48, p[1] + 48};
+    }
+
+    /** x, y, w, h открытого выпадающего списка. */
+    private int[] dropRect() {
+        int[] l = list();
+        int visible = Math.min(dropdown.options.length, 8);
+        int h = visible * OPTION + 4, w = 112;
+        int y = dropAnchor + ROW - 1;
+        if (y + h > height - 2) y = Math.max(2, dropAnchor - h + 1);
+        return new int[]{l[0] + l[2] - w, y, w, h};
     }
 
     private int[] picker() {
@@ -266,23 +334,25 @@ public class MenuScreen extends Screen {
 
     @Override
     public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
-        int accent = 0xFF000000 | Config.INSTANCE.accent;
+        int accent;
         Hud.all(ctx, client, null, true);
         for (int[] b : Hud.BOUNDS) if (b[2] > 0) outline(ctx, b[0], b[1], b[2], b[3], 0x70FFFFFF);
 
         // меню должно быть над значками предметов худа
         ctx.createNewRootLayer();
 
+        Theme theme = theme();
+        accent = theme.accent();
         int[] w = window(), l = list();
-        ctx.fill(w[0], w[1], w[0] + w[2], w[1] + w[3], 0xEE0E0E16);
-        outline(ctx, w[0], w[1], w[2], w[3], accent);
-        ctx.drawTextWithShadow(textRenderer, Hud.font("Visual HUD"), w[0] + 8, w[1] + 6, accent);
+        theme.panel(ctx, w[0], w[1], w[2], w[3]);
+        ctx.drawTextWithShadow(textRenderer, Hud.font("Ijdwth"), w[0] + 10, w[1] + 7, accent);
+        drawArt(ctx, theme, w);
 
         for (int i = 0; i < TABS.length; i++) {
             int[] r = tabRect(i);
             boolean active = i == tab;
             if (active || inside(mouseX, mouseY, r)) {
-                ctx.fill(r[0], r[1], r[0] + r[2], r[1] + r[3], active ? (0x60000000 | Config.INSTANCE.accent) : 0x30FFFFFF);
+                theme.shape(ctx, r[0], r[1], r[2], r[3], active ? (accent & 0x00FFFFFF) | 0x70000000 : 0x30FFFFFF, 0.5f);
             }
             ctx.drawCenteredTextWithShadow(textRenderer, TABS[i], r[0] + r[2] / 2, r[1] + 5,
                     active ? 0xFFFFFFFF : 0xFFAAAAAA);
@@ -297,10 +367,38 @@ public class MenuScreen extends Screen {
             y += ROW;
         }
         ctx.disableScissor();
-        ctx.drawCenteredTextWithShadow(textRenderer, "Колесо: листать. Худ тащи мышкой",
-                w[0] + w[2] / 2, w[1] + w[3] - 11, 0xFF777777);
 
+        if (dropdown != null) drawDropdown(ctx, theme, mouseX, mouseY);
         if (picking != null) drawPicker(ctx, accent);
+    }
+
+    private void drawArt(DrawContext ctx, Theme theme, int[] w) {
+        int size = artWidth();
+        if (size == 0) return;
+        Theme.Art art = theme.art(client);
+        int h = Math.min(size * art.height() / art.width(), height - 4);
+        int artW = h * art.width() / art.height();
+        int x = style() == 2 ? w[0] - artW - 2 : w[0] + w[2];
+        int y = style() == 2 ? height - h - 2 : Math.min(height - h - 2, w[1] + w[3] - h);
+        ctx.drawTexture(RenderPipelines.GUI_TEXTURED, art.id(), x, y, 0, 0, artW, h,
+                art.width(), art.height(), art.width(), art.height());
+    }
+
+    private void drawDropdown(DrawContext ctx, Theme theme, int mx, int my) {
+        ctx.createNewRootLayer();
+        int[] r = dropRect();
+        theme.panel(ctx, r[0], r[1], r[2], r[3]);
+        int visible = Math.min(dropdown.options.length, 8);
+        dropScroll = Math.max(0, Math.min(dropScroll, dropdown.options.length - visible));
+        int selected = Math.floorMod(dropdown.getI.get(), dropdown.options.length);
+        for (int i = 0; i < visible; i++) {
+            int index = i + dropScroll, y = r[1] + 2 + i * OPTION;
+            if (mx >= r[0] && mx < r[0] + r[2] && my >= y && my < y + OPTION) {
+                ctx.fill(r[0] + 2, y, r[0] + r[2] - 2, y + OPTION, 0x40FFFFFF);
+            }
+            ctx.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(dropdown.options[index], r[2] - 10),
+                    r[0] + 6, y + 3, index == selected ? theme.accent() : 0xFFDDDDDD);
+        }
     }
 
     private void drawItem(DrawContext ctx, Item item, int x, int y, int w, int accent, int mx, int my) {
@@ -329,9 +427,13 @@ public class MenuScreen extends Screen {
                 String s = item.inc >= 1 ? String.valueOf(Math.round(v)) : String.format("%.2f", v);
                 ctx.drawTextWithShadow(textRenderer, s, right - textRenderer.getWidth(s), y + 5, 0xFFFFFFFF);
             }
-            case CYCLE -> {
-                String s = "< " + item.value.get() + " >";
-                ctx.drawTextWithShadow(textRenderer, s, right - textRenderer.getWidth(s), y + 5, accent);
+            case DROPDOWN -> {
+                String value = item.options[Math.floorMod(item.getI.get(), item.options.length)];
+                value = textRenderer.trimToWidth(value, 92);
+                ctx.fill(right - 110, y + 3, right + 2, y + 15, 0x50000000);
+                ctx.drawTextWithShadow(textRenderer, value, right - 106, y + 5, accent);
+                // стрелка вниз
+                for (int i = 0; i < 4; i++) ctx.fill(right - 8 + i, y + 7 + i, right - 1 - i, y + 8 + i, 0xFFDDDDDD);
             }
             case COLOR -> {
                 ctx.fill(right - 22, y + 4, right, y + 14, 0xFF000000 | item.getC.get());
@@ -397,6 +499,17 @@ public class MenuScreen extends Screen {
         if (click.button() != 0) return false;
         editing = null;
 
+        if (dropdown != null) {
+            int[] r = dropRect();
+            if (inside(mx, my, r)) {
+                int index = dropScroll + (int) ((my - r[1] - 2) / OPTION);
+                if (index >= 0 && index < dropdown.options.length) dropdown.setI.accept(index);
+                Config.save();
+            }
+            dropdown = null;
+            return true;
+        }
+
         if (picking != null) {
             int[] p = picker();
             if (!inside(mx, my, p) || inside(mx, my, new int[]{p[0] + 62, p[1] + 94, 54, 24})) {
@@ -416,6 +529,7 @@ public class MenuScreen extends Screen {
             if (inside(mx, my, tabRect(i))) {
                 tab = i;
                 scroll = 0;
+                dropdown = null;
                 return true;
             }
         }
@@ -424,6 +538,7 @@ public class MenuScreen extends Screen {
         if (inside(mx, my, l)) {
             List<Item> list = build();
             int index = (int) ((my - l[1] + scroll) / ROW);
+            lastClickY = my;
             if (index >= 0 && index < list.size()) clickItem(list.get(index), mx, l);
             Config.save();
             return true;
@@ -449,11 +564,10 @@ public class MenuScreen extends Screen {
                 dragSlider = item;
                 slide(mx);
             }
-            case CYCLE -> {
-                int valueWidth = textRenderer.getWidth("< " + item.value.get() + " >");
-                // клик по левой стрелке листает назад
-                boolean back = mx >= l[0] + l[2] - 5 - valueWidth && mx < l[0] + l[2] - 5 - valueWidth + 12;
-                item.step.accept(back ? -1 : 1);
+            case DROPDOWN -> {
+                dropdown = item;
+                dropAnchor = l[1] + (int) ((lastClickY - l[1] + scroll) / ROW) * ROW - scroll;
+                dropScroll = Math.floorMod(item.getI.get(), item.options.length) - 3;
             }
             case COLOR -> {
                 picking = item;
@@ -506,6 +620,9 @@ public class MenuScreen extends Screen {
                 case Hud.TARGET -> { c.targetX = x; c.targetY = y; }
                 case Hud.ARMOR -> { c.armorX = x; c.armorY = y; }
                 case Hud.EFFECTS -> { c.effectsX = x; c.effectsY = y; }
+                case Hud.KEYS -> { c.keysX = x; c.keysY = y; }
+                case Hud.INFO -> { c.infoX = x; c.infoY = y; }
+                case Hud.COUNT -> { c.countX = x; c.countY = y; }
                 default -> { c.wmX = x; c.wmY = y; }
             }
             return true;
@@ -524,7 +641,8 @@ public class MenuScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
-        scroll -= (int) (vertical * ROW);
+        if (dropdown != null) dropScroll -= (int) Math.signum(vertical);
+        else scroll -= (int) (vertical * ROW);
         return true;
     }
 

@@ -20,7 +20,9 @@ import org.lwjgl.glfw.GLFW;
 
 public class VisualHud implements ClientModInitializer {
     private static final int TARGET_KEEP_TICKS = 60;
-    public static KeyBinding menuKey;
+    public static KeyBinding menuKey, zoomKey;
+
+    private int combo, comboTicks, comboTarget;
 
     private LivingEntity target;
     private int targetTicks;
@@ -32,9 +34,15 @@ public class VisualHud implements ClientModInitializer {
         menuKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.visualhud.menu", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, KeyBinding.Category.MISC));
 
+        zoomKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                "key.visualhud.zoom", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_C, KeyBinding.Category.MISC));
+
         AttackEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
             if (world.isClient() && entity instanceof LivingEntity victim && wanted(victim) && !player.isSpectator()) {
                 setTarget(victim);
+                combo = comboTarget == victim.getId() ? combo + 1 : 1;
+                comboTarget = victim.getId();
+                comboTicks = 60;
                 Fx.HITS.put(victim, 0);
             }
             return ActionResult.PASS;
@@ -63,6 +71,8 @@ public class VisualHud implements ClientModInitializer {
         }
         pearl(client);
         if (client.isPaused()) return;
+        // серия сбрасывается, если ударили тебя или прошло 3 секунды
+        if (client.player.hurtTime > 0 || (comboTicks > 0 && --comboTicks == 0)) combo = 0;
 
         if (client.targetedEntity instanceof LivingEntity looked && wanted(looked) && !looked.isInvisible()) {
             setTarget(looked);
@@ -131,5 +141,6 @@ public class VisualHud implements ClientModInitializer {
         // в меню худ рисует само меню
         if (client.player == null || client.options.hudHidden || client.currentScreen instanceof MenuScreen) return;
         Hud.all(ctx, client, target, false);
+        Hud.overlay(ctx, client, combo);
     }
 }

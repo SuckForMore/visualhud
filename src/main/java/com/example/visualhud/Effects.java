@@ -14,7 +14,7 @@ import net.minecraft.world.debug.gizmo.GizmoDrawing;
 public final class Effects {
     public static final String[] STYLES = {"Неон-кольца", "Ленты", "Кристаллы", "Молнии", "Ударная волна",
             "Звёздный купол", "Сердца (MC)", "Криты (MC)", "Души (MC)"};
-    public static final String[] BOXES = {"Контур", "Заливка", "Уголки", "Белый квадрат", "Лучи", "Чамсы"};
+    public static final String[] BOXES = {"Контур", "Заливка", "Уголки", "Крутящийся квадрат", "Лучи", "Чамсы", "Череп", "Техно-квадрат"};
     public static final int FIRST_VANILLA = 6;
 
     private Effects() {}
@@ -158,6 +158,79 @@ public final class Effects {
         }
     }
 
+    // '#' = выбранный цвет, '+' = он же потемнее, 'o' = чёрный
+    private static final String[] SKULL = {
+            "....oooooooo....",
+            "..oo########oo..",
+            ".o############o.",
+            "o######oo######o",
+            "o#############+o",
+            "o#oooo####oooo#o",
+            "o#ooooo##ooooo#o",
+            "o#ooooo##ooooo#o",
+            "o##ooo####ooo##o",
+            "o++####oo####++o",
+            ".o+###oooo###+o.",
+            "..oo########oo..",
+            "...o#o#oo#o#o...",
+            "...o#o#oo#o#o...",
+            "...o++++++++o...",
+            "....oooooooo....",
+    };
+    private static final String[] SQUARE = square();
+
+    private static String[] square() {
+        int n = 25, m = n / 2;
+        String[] rows = new String[n];
+        for (int y = 0; y < n; y++) {
+            StringBuilder row = new StringBuilder();
+            for (int x = 0; x < n; x++) {
+                int ex = Math.min(x, n - 1 - x), ey = Math.min(y, n - 1 - y);
+                int diamond = Math.abs(x - m) + Math.abs(y - m);
+                char px = '.';
+                if (Math.min(ex, ey) < 2 && Math.max(ex, ey) < 8) px = '#';          // толстые уголки
+                else if (Math.min(ex, ey) == 3 && Math.max(ex, ey) >= 3 && Math.max(ex, ey) < 7) px = '+';
+                else if ((x == m && ey < 5) || (y == m && ex < 5)) px = '#';          // засечки
+                else if (diamond == 6 && Math.abs(x - m) > 0 && Math.abs(y - m) > 0) px = '+';
+                else if (diamond <= 1) px = '#';
+                row.append(px);
+            }
+            rows[y] = row.toString();
+        }
+        return rows;
+    }
+
+    /** Неподвижный пиксельный значок перед врагом, всегда лицом к камере. */
+    private static void sprite(LivingEntity e, Vec3d pos, String[] art, int color, float fade) {
+        Vec3d cam = MinecraftClient.getInstance().gameRenderer.getCamera().getCameraPos();
+        Vec3d mid = pos.add(0, e.getHeight() * 0.6, 0);
+        Vec3d forward = mid.subtract(cam).normalize();
+        Vec3d right = new Vec3d(-forward.z, 0, forward.x).normalize();
+        Vec3d up = right.crossProduct(forward);
+        int rows = art.length;
+        double pixel = 0.9 * Config.INSTANCE.markerSize / rows;
+        Vec3d origin = mid.subtract(forward.multiply(e.getWidth()));
+        int dark = color & 0xFF000000;
+        int shade = (color & 0xFF000000) | ((color >> 1) & 0x7F7F7F);
+        for (int y = 0; y < rows; y++) {
+            String row = art[y];
+            double top = (rows / 2.0 - y) * pixel;
+            for (int x = 0; x < row.length(); ) {
+                char c = row.charAt(x);
+                int end = x + 1;
+                while (end < row.length() && row.charAt(end) == c) end++;
+                if (c != '.') {
+                    Vec3d a = origin.add(right.multiply((x - rows / 2.0) * pixel)).add(up.multiply(top));
+                    Vec3d b = origin.add(right.multiply((end - rows / 2.0) * pixel)).add(up.multiply(top));
+                    Vec3d down = up.multiply(-pixel);
+                    GizmoDrawing.quad(a, a.add(down), b.add(down), b,
+                            DrawStyle.filled(c == '#' ? color : c == '+' ? shade : dark));
+                }
+                x = end;
+            }
+        }
+    }
+
     public static void box(LivingEntity e, float tickProgress, float age, float life) {
         Config c = Config.INSTANCE;
         int style = Math.floorMod(c.boxStyle, BOXES.length);
@@ -211,6 +284,8 @@ public final class Effects {
                     line(low, high, solid, w);
                 }
             }
+            case 6 -> sprite(e, pos, SKULL, solid, fade);
+            case 7 -> sprite(e, pos, SQUARE, solid, fade);
             default -> { } // чамсы красят саму модель, см. LivingEntityRendererMixin
         }
     }

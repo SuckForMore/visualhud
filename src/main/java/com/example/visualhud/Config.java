@@ -38,7 +38,17 @@ public class Config {
     public boolean customFov = false, stretch = false, hideScoreboard = false;
     public int fov = 100, aspect = 0, windowPreset = 0;
 
+    public float markerSize = 1f;
+
+    // pvp / pve
+    public boolean keystrokes = false, infoHud = false, showCoords = true, showPing = true;
+    public boolean counters = false, combo = false, warnings = false, zoom = false;
+    public float keysScale = 1f, infoScale = 1f, countScale = 1f, zoomFactor = 4f, crossSize = 1f;
+    public int keysX = -1, keysY = -1, infoX = -1, infoY = -1, countX = -1, countY = -1;
+    public int crosshair = 0, crossColor = 0x00FF88;
+
     // разное
+    public int menuTheme = 1;
     public boolean streamer = false;
     public String fakeName = "Player";
     public boolean middlePearl = false;
@@ -80,5 +90,7 @@ public class Config {
     public void resetPositions() {
         targetX = targetY = armorX = armorY = effectsX = effectsY = wmX = wmY = -1;
         targetScale = armorScale = effectsScale = watermarkScale = 1f;
+        keysX = keysY = infoX = infoY = countX = countY = -1;
+        keysScale = infoScale = countScale = 1f;
     }
 }
