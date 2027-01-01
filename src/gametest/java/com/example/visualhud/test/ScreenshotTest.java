@@ -165,6 +165,8 @@ public class ScreenshotTest implements FabricClientGameTest {
             // подальше от окна меню, чтобы клик попал в худ, а не в меню
             Config.INSTANCE.armorX = 370;
             Config.INSTANCE.armorY = 12;
+            Config o = Config.INSTANCE;
+            o.watermark = o.effectsHud = o.targetHud = o.keystrokes = o.infoHud = o.counters = false;
         });
         context.setScreen(() -> {
             MenuScreen.tab = 2;
@@ -201,6 +203,7 @@ public class ScreenshotTest implements FabricClientGameTest {
             Config c = Config.INSTANCE;
             c.resetPositions();
             c.keystrokes = c.infoHud = c.counters = c.warnings = c.targetHud = false;
+            c.watermark = c.effectsHud = true;
             c.hitBox = false;
             c.knife = true;
         });
