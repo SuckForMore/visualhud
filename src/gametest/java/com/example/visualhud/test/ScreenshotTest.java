@@ -23,7 +23,8 @@ import org.lwjgl.glfw.GLFW;
 public class ScreenshotTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext context) {
-        try (TestSingleplayerContext game = context.worldBuilder().create()) {
+        try (TestSingleplayerContext game = context.worldBuilder()
+                .adjustSettings(creator -> creator.setCheatsEnabled(true)).create()) {
             game.getClientWorld().waitForChunksRender();
             for (String cmd : new String[]{"time set noon", "tp @p 0 -60 0 0 10",
                     "summon husk 0 -60 3.5 {NoAI:1b,PersistenceRequired:1b}",
