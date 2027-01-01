@@ -136,7 +136,9 @@ public class ScreenshotTest implements FabricClientGameTest {
         context.takeScreenshot("binds");
         context.setScreen(() -> null);
         context.waitTicks(5);
-        context.getInput().pressKey(GLFW.GLFW_KEY_H);
+        context.getInput().holdKey(GLFW.GLFW_KEY_H);
+        context.waitTicks(3);
+        context.getInput().releaseKey(GLFW.GLFW_KEY_H);
         context.waitTicks(20);
         double x = context.computeOnClient(client -> client.player.getX());
         if (x < 6) throw new AssertionError("бинд не отправил команду, x = " + x);
