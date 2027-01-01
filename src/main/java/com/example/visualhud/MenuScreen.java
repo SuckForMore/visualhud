@@ -19,7 +19,8 @@ import java.util.function.Supplier;
 
 public class MenuScreen extends Screen {
     public static final String[] MENU_STYLES = {"Боковая", "Вкладки", "Шторка"};
-    public static final String[] TABS = {"Худ", "Удар", "Враг", "Руки", "Экран", "PvP", "Разное"};
+    public static final String[] TABS = {"Combat", "PvE", "HUD", "Visual", "World", "Misc", "Theme"};
+    public static final String[] WEATHER = {"Как на сервере", "Ясно", "Дождь", "Снег"};
     public static final String[] CROSSHAIRS = {"Обычный", "Точка", "Крест", "Круг", "Уголок"};
     public static final String[] SWINGS = {"Обычный", "Вращение", "Рубящий", "Выпад", "Вниз", "Оборот"};
     public static final String[] ASPECTS = {"4:3", "5:4", "16:10", "1:1", "21:9"};
@@ -54,6 +55,7 @@ public class MenuScreen extends Screen {
     private Item dragSlider, editing, picking;
     private boolean dragWheel, dragValue, binding;
     private double lastClickY;
+    private int guideX = -1, guideY = -1;
     private float hue, sat, val;
 
     public MenuScreen() {
@@ -125,111 +127,160 @@ public class MenuScreen extends Screen {
                 toggle("Включён", () -> c.targetHud, () -> c.targetHud = !c.targetHud);
                 cycle("Вид", Hud.TARGET_STYLES, () -> c.targetStyle, v -> c.targetStyle = v);
                 slider("Размер", 0.5f, 2.5f, 0.05f, () -> c.targetScale, v -> c.targetScale = v);
+                header("Эффект при ударе");
+                toggle("Эффект", () -> c.aura, () -> c.aura = !c.aura);
+                cycle("Тип", Effects.STYLES, () -> c.auraStyle, v -> c.auraStyle = v);
+                color("Цвет 1", () -> c.auraColor1, v -> c.auraColor1 = v);
+                color("Цвет 2", () -> c.auraColor2, v -> c.auraColor2 = v);
+                slider("Секунды", 0.5f, 5f, 0.1f, () -> c.auraSeconds, v -> c.auraSeconds = v);
+                slider("Размер эффекта", 0.5f, 2f, 0.05f, () -> c.auraSize, v -> c.auraSize = v);
+                slider("Скорость", 0.2f, 3f, 0.1f, () -> c.auraSpeed, v -> c.auraSpeed = v);
+                slider("Толщина линий", 1f, 8f, 0.5f, () -> c.lineWidth, v -> c.lineWidth = v);
+                header("Метка на враге");
+                toggle("Метка", () -> c.hitBox, () -> c.hitBox = !c.hitBox);
+                cycle("Вид метки", Effects.BOXES, () -> c.boxStyle, v -> c.boxStyle = v);
+                color("Цвет метки", () -> c.boxColor, v -> c.boxColor = v);
+                slider("Время метки", 0.5f, 5f, 0.1f, () -> c.boxSeconds, v -> c.boxSeconds = v);
+                slider("Размер значка", 0.5f, 2f, 0.05f, () -> c.markerSize, v -> c.markerSize = v);
+                header("Бой");
+                toggle("Серия ударов", () -> c.combo, () -> c.combo = !c.combo);
+                toggle("Перл на колёсико", () -> c.middlePearl, () -> c.middlePearl = !c.middlePearl);
+                header("Прицел");
+                cycle("Форма", CROSSHAIRS, () -> c.crosshair, v -> c.crosshair = v);
+                color("Цвет прицела", () -> c.crossColor, v -> c.crossColor = v);
+                slider("Размер прицела", 0.5f, 3f, 0.1f, () -> c.crossSize, v -> c.crossSize = v);
+            }
+            case 1 -> {
+                header("Мобы");
+                toggle("Эффекты и худ на мобах", () -> c.affectMobs, () -> c.affectMobs = !c.affectMobs);
+                header("Выживание");
+                toggle("Предупреждения", () -> c.warnings, () -> c.warnings = !c.warnings);
+                toggle("Счётчики предметов", () -> c.counters, () -> c.counters = !c.counters);
+                slider("Размер счётчиков", 0.5f, 2.5f, 0.05f, () -> c.countScale, v -> c.countScale = v);
+                header("Инфо-панель");
+                toggle("Показывать", () -> c.infoHud, () -> c.infoHud = !c.infoHud);
+                toggle("Координаты", () -> c.showCoords, () -> c.showCoords = !c.showCoords);
+                toggle("Пинг", () -> c.showPing, () -> c.showPing = !c.showPing);
+                slider("Размер панели", 0.5f, 2.5f, 0.05f, () -> c.infoScale, v -> c.infoScale = v);
+            }
+            case 2 -> {
+                header("Расстановка");
+                toggle("Магнит к осям", () -> c.snap, () -> c.snap = !c.snap);
+                button("Позиции и размеры", () -> "Сброс", c::resetPositions);
+                slider("Плотность фона", 0, 255, 5, () -> (float) c.hudAlpha, v -> c.hudAlpha = Math.round(v));
                 header("Прочность брони");
-                toggle("Включена", () -> c.armorHud, () -> c.armorHud = !c.armorHud);
-                cycle("Вид", Hud.ARMOR_STYLES, () -> c.armorStyle, v -> c.armorStyle = v);
-                slider("Размер", 0.5f, 2.5f, 0.05f, () -> c.armorScale, v -> c.armorScale = v);
+                toggle("Броня", () -> c.armorHud, () -> c.armorHud = !c.armorHud);
+                cycle("Вид брони", Hud.ARMOR_STYLES, () -> c.armorStyle, v -> c.armorStyle = v);
+                slider("Размер брони", 0.5f, 2.5f, 0.05f, () -> c.armorScale, v -> c.armorScale = v);
                 header("Эффекты зелий");
-                toggle("Включены", () -> c.effectsHud, () -> c.effectsHud = !c.effectsHud);
-                cycle("Вид", Hud.EFFECT_STYLES, () -> c.effectsStyle, v -> c.effectsStyle = v);
-                slider("Размер", 0.5f, 2.5f, 0.05f, () -> c.effectsScale, v -> c.effectsScale = v);
+                toggle("Зелья", () -> c.effectsHud, () -> c.effectsHud = !c.effectsHud);
+                cycle("Вид зелий", Hud.EFFECT_STYLES, () -> c.effectsStyle, v -> c.effectsStyle = v);
+                slider("Размер зелий", 0.5f, 2.5f, 0.05f, () -> c.effectsScale, v -> c.effectsScale = v);
+                header("Клавиши и CPS");
+                toggle("Панель", () -> c.keystrokes, () -> c.keystrokes = !c.keystrokes);
+                toggle("Клавиши WASD", () -> c.wasd, () -> c.wasd = !c.wasd);
+                toggle("Счётчик CPS", () -> c.cps, () -> c.cps = !c.cps);
+                slider("Размер клавиш", 0.5f, 2.5f, 0.05f, () -> c.keysScale, v -> c.keysScale = v);
                 header("Ватермарк");
-                toggle("Включён", () -> c.watermark, () -> c.watermark = !c.watermark);
-                cycle("Вид", Hud.WM_STYLES, () -> c.watermarkStyle, v -> c.watermarkStyle = v);
+                toggle("Ватермарк", () -> c.watermark, () -> c.watermark = !c.watermark);
+                cycle("Стиль", Hud.WM_STYLES, () -> c.watermarkStyle, v -> c.watermarkStyle = v);
                 cycle("Шрифт", Hud.FONT_NAMES, () -> c.watermarkFont, v -> c.watermarkFont = v);
                 text("Текст", () -> c.watermarkText, v -> c.watermarkText = v);
                 toggle("Время", () -> c.wmTime, () -> c.wmTime = !c.wmTime);
                 toggle("FPS", () -> c.wmFps, () -> c.wmFps = !c.wmFps);
-                slider("Размер", 0.5f, 2.5f, 0.05f, () -> c.watermarkScale, v -> c.watermarkScale = v);
-                header("Общее");
-                color("Цвет темы", () -> c.accent, v -> c.accent = v);
-                slider("Плотность фона", 0, 255, 5, () -> (float) c.hudAlpha, v -> c.hudAlpha = Math.round(v));
-                button("Позиции и размеры", () -> "Сброс", c::resetPositions);
-            }
-            case 1 -> {
-                header("Эффект при ударе");
-                toggle("Включён", () -> c.aura, () -> c.aura = !c.aura);
-                cycle("Эффект", Effects.STYLES, () -> c.auraStyle, v -> c.auraStyle = v);
-                color("Цвет 1", () -> c.auraColor1, v -> c.auraColor1 = v);
-                color("Цвет 2", () -> c.auraColor2, v -> c.auraColor2 = v);
-                slider("Секунды", 0.5f, 5f, 0.1f, () -> c.auraSeconds, v -> c.auraSeconds = v);
-                slider("Размер", 0.5f, 2f, 0.05f, () -> c.auraSize, v -> c.auraSize = v);
-                slider("Скорость", 0.2f, 3f, 0.1f, () -> c.auraSpeed, v -> c.auraSpeed = v);
-                slider("Толщина линий", 1f, 8f, 0.5f, () -> c.lineWidth, v -> c.lineWidth = v);
-                toggle("Работать и на мобах", () -> c.affectMobs, () -> c.affectMobs = !c.affectMobs);
-            }
-            case 2 -> {
-                header("Выделение ударенного");
-                toggle("Включено", () -> c.hitBox, () -> c.hitBox = !c.hitBox);
-                cycle("Вид", Effects.BOXES, () -> c.boxStyle, v -> c.boxStyle = v);
-                color("Цвет", () -> c.boxColor, v -> c.boxColor = v);
-                slider("Секунды", 0.5f, 5f, 0.1f, () -> c.boxSeconds, v -> c.boxSeconds = v);
-                slider("Размер значка", 0.5f, 2f, 0.05f, () -> c.markerSize, v -> c.markerSize = v);
+                slider("Размер текста", 0.5f, 2.5f, 0.05f, () -> c.watermarkScale, v -> c.watermarkScale = v);
             }
             case 3 -> {
+                header("Модели игроков");
+                cycle("Моя модель", Models.NAMES, () -> c.myModel, v -> c.myModel = v);
+                cycle("Другие игроки", Models.NAMES, () -> c.otherModel, v -> c.otherModel = v);
+                header("Шляпы");
+                cycle("Шляпа", Scenery.HATS, () -> c.hat, v -> c.hat = v);
+                color("Цвет шляпы", () -> c.hatColor, v -> c.hatColor = v);
+                toggle("И на других", () -> c.hatOthers, () -> c.hatOthers = !c.hatOthers);
+                header("Нож в руке");
+                toggle("Нож", () -> c.knife, () -> c.knife = !c.knife);
+                toggle("Только с оружием", () -> c.knifeWeaponOnly, () -> c.knifeWeaponOnly = !c.knifeWeaponOnly);
+                cycle("Модель ножа", Knife.NAMES, () -> c.knifeType, v -> c.knifeType = v);
+                color("Цвет лезвия", () -> c.knifeColor, v -> c.knifeColor = v);
                 header("Положение рук");
-                toggle("Включено", () -> c.hands, () -> c.hands = !c.hands);
+                toggle("Своё положение", () -> c.hands, () -> c.hands = !c.hands);
                 slider("Руки в стороны", -1f, 1f, 0.05f, () -> c.handSide, v -> c.handSide = v);
                 slider("Ниже / выше", -1f, 1f, 0.05f, () -> c.handHeight, v -> c.handHeight = v);
                 slider("Дистанция", -0.5f, 1.5f, 0.05f, () -> c.handDistance, v -> c.handDistance = v);
-                slider("Размер", 0.3f, 2f, 0.05f, () -> c.handScale, v -> c.handScale = v);
-                header("Анимация удара");
-                cycle("Анимация", SWINGS, () -> c.swingStyle, v -> c.swingStyle = v);
+                slider("Размер рук", 0.3f, 2f, 0.05f, () -> c.handScale, v -> c.handScale = v);
+                cycle("Анимация удара", SWINGS, () -> c.swingStyle, v -> c.swingStyle = v);
                 slider("Замедление", 0.5f, 3f, 0.1f, () -> c.swingSlow, v -> c.swingSlow = v);
                 button("Руки и анимация", () -> "Сброс", c::resetHands);
+                header("Jump circle");
+                toggle("Круг от прыжка", () -> c.jumpCircle, () -> c.jumpCircle = !c.jumpCircle);
+                cycle("Вариант", Scenery.CIRCLES, () -> c.jumpStyle, v -> c.jumpStyle = v);
+                color("Цвет круга", () -> c.jumpColor, v -> c.jumpColor = v);
+                header("Trails");
+                toggle("След за мной", () -> c.trail, () -> c.trail = !c.trail);
+                cycle("Тип следа", Scenery.TRAILS, () -> c.trailStyle, v -> c.trailStyle = v);
+                color("Цвет следа", () -> c.trailColor, v -> c.trailColor = v);
+                slider("Длина, сек", 0.5f, 5f, 0.1f, () -> c.trailSeconds, v -> c.trailSeconds = v);
+                header("Трейсеры");
+                toggle("Стрелы и перлы", () -> c.tracers, () -> c.tracers = !c.tracers);
+                color("Цвет трейсера", () -> c.tracerColor, v -> c.tracerColor = v);
             }
             case 4 -> {
+                header("Время и погода");
+                toggle("Своё время суток", () -> c.customTime, () -> c.customTime = !c.customTime);
+                slider("Время (x1000)", 0f, 24f, 0.5f, () -> c.timeHours, v -> c.timeHours = v);
+                cycle("Погода", WEATHER, () -> c.weather, v -> c.weather = v);
+                header("Туман");
+                toggle("Свой туман", () -> c.fog, () -> c.fog = !c.fog);
+                color("Цвет тумана", () -> c.fogColor, v -> c.fogColor = v);
+                slider("Дальность", 8f, 192f, 4f, () -> c.fogDistance, v -> c.fogDistance = v);
+                header("Частицы с неба");
+                toggle("Падающие частицы", () -> c.skyParticles, () -> c.skyParticles = !c.skyParticles);
+                cycle("Форма частиц", Scenery.SKY, () -> c.skyShape, v -> c.skyShape = v);
+                color("Цвет частиц", () -> c.skyColor, v -> c.skyColor = v);
+                slider("Частота, шт/с", 5f, 150f, 5f, () -> c.skyRate, v -> c.skyRate = v);
+                slider("Разброс, блоки", 4f, 24f, 1f, () -> c.skyRadius, v -> c.skyRadius = v);
+                slider("Живут, сек", 1f, 10f, 0.5f, () -> c.skySeconds, v -> c.skySeconds = v);
+                slider("Скорость падения", 0.2f, 5f, 0.1f, () -> c.skySpeed, v -> c.skySpeed = v);
+                slider("Размер частиц", 0.3f, 3f, 0.1f, () -> c.skySize, v -> c.skySize = v);
+            }
+            case 5 -> {
+                header("Команды");
+                button("Бинды команд", () -> "Открыть", () -> client.setScreen(new BindsScreen(this)));
+                header("Приближение (клавиша C)");
+                toggle("Зум", () -> c.zoom, () -> c.zoom = !c.zoom);
+                cycle("Режим", Zoom.MODES, () -> c.zoomMode, v -> {
+                    c.zoomMode = v;
+                    Zoom.level = 0;
+                });
+                slider("Кратность (плавный)", 2f, 10f, 0.5f, () -> c.zoomFactor, v -> c.zoomFactor = v);
+                slider("Ступени (кратный)", 1, 4, 1, () -> (float) c.zoomSteps, v -> c.zoomSteps = Math.round(v));
                 header("Угол обзора");
                 toggle("Свой FOV", () -> c.customFov, () -> c.customFov = !c.customFov);
                 slider("FOV", 30, 150, 1, () -> (float) c.fov, v -> c.fov = Math.round(v));
-                header("Растянутый экран");
-                toggle("Включён", () -> c.stretch, () -> c.stretch = !c.stretch);
+                header("Экран");
+                toggle("Растянутый экран", () -> c.stretch, () -> c.stretch = !c.stretch);
                 cycle("Формат", ASPECTS, () -> c.aspect, v -> c.aspect = v);
-                header("Окно (не в полном экране)");
                 String[] names = new String[WINDOWS.length];
                 for (int i = 0; i < names.length; i++) names[i] = WINDOWS[i][0] + "x" + WINDOWS[i][1];
-                cycle("Разрешение", names, () -> c.windowPreset, v -> c.windowPreset = v);
+                cycle("Разрешение окна", names, () -> c.windowPreset, v -> c.windowPreset = v);
                 button("Размер окна", () -> "Применить", () -> {
-                    int[] s = WINDOWS[Math.floorMod(c.windowPreset, WINDOWS.length)];
-                    if (!client.getWindow().isFullscreen()) client.getWindow().setWindowedSize(s[0], s[1]);
+                    int[] size = WINDOWS[Math.floorMod(c.windowPreset, WINDOWS.length)];
+                    if (!client.getWindow().isFullscreen()) client.getWindow().setWindowedSize(size[0], size[1]);
                 });
-                header("Интерфейс");
                 toggle("Убрать scoreboard", () -> c.hideScoreboard, () -> c.hideScoreboard = !c.hideScoreboard);
-            }
-            case 5 -> {
-                header("Клавиши и CPS");
-                toggle("Показывать", () -> c.keystrokes, () -> c.keystrokes = !c.keystrokes);
-                slider("Размер", 0.5f, 2.5f, 0.05f, () -> c.keysScale, v -> c.keysScale = v);
-                header("Инфо");
-                toggle("Инфо-панель", () -> c.infoHud, () -> c.infoHud = !c.infoHud);
-                toggle("Координаты", () -> c.showCoords, () -> c.showCoords = !c.showCoords);
-                toggle("Пинг", () -> c.showPing, () -> c.showPing = !c.showPing);
-                slider("Размер", 0.5f, 2.5f, 0.05f, () -> c.infoScale, v -> c.infoScale = v);
-                header("Бой");
-                toggle("Счётчики предметов", () -> c.counters, () -> c.counters = !c.counters);
-                slider("Размер", 0.5f, 2.5f, 0.05f, () -> c.countScale, v -> c.countScale = v);
-                toggle("Серия ударов", () -> c.combo, () -> c.combo = !c.combo);
-                toggle("Предупреждения", () -> c.warnings, () -> c.warnings = !c.warnings);
-                header("Прицел");
-                cycle("Вид", CROSSHAIRS, () -> c.crosshair, v -> c.crosshair = v);
-                color("Цвет", () -> c.crossColor, v -> c.crossColor = v);
-                slider("Размер", 0.5f, 3f, 0.1f, () -> c.crossSize, v -> c.crossSize = v);
-                header("Приближение (клавиша C)");
-                toggle("Включено", () -> c.zoom, () -> c.zoom = !c.zoom);
-                slider("Кратность", 2f, 10f, 0.5f, () -> c.zoomFactor, v -> c.zoomFactor = v);
-            }
-            default -> {
                 header("Стример-мод");
                 toggle("Скрывать мой ник", () -> c.streamer, () -> {
                     c.streamer = !c.streamer;
                     client.inGameHud.getChatHud().reset(); // перерисовать старые сообщения
                 });
                 text("Ник вместо моего", () -> c.fakeName, v -> c.fakeName = v);
-                header("Перл");
-                toggle("Перл на колёсико", () -> c.middlePearl, () -> c.middlePearl = !c.middlePearl);
+            }
+            default -> {
                 header("Меню");
                 cycle("Стиль меню", Theme.names(), () -> c.menuTheme, v -> c.menuTheme = v);
                 cycle("Расположение", MENU_STYLES, () -> c.menuStyle, v -> c.menuStyle = v);
+                color("Цвет темы", () -> c.accent, v -> c.accent = v);
                 button("Клавиша меню", () -> binding ? "Нажми клавишу..."
                         : VisualHud.menuKey.getBoundKeyLocalizedText().getString(), () -> binding = true);
                 button("Вернуть правый Shift", () -> "Сброс", () -> bind(InputUtil.Type.KEYSYM
@@ -338,8 +389,12 @@ public class MenuScreen extends Screen {
         Hud.all(ctx, client, null, true);
         for (int[] b : Hud.BOUNDS) if (b[2] > 0) outline(ctx, b[0], b[1], b[2], b[3], 0x70FFFFFF);
 
-        // меню должно быть над значками предметов худа
+        if (guideX >= 0) ctx.fill(guideX, 0, guideX + 1, height, 0xC0FFE040);
+        if (guideY >= 0) ctx.fill(0, guideY, width, guideY + 1, 0xC0FFE040);
+
+        // меню должно быть над значками предметов худа; пока тащим худ, меню не мешает
         ctx.createNewRootLayer();
+        if (dragHud >= 0) return;
 
         Theme theme = theme();
         accent = theme.accent();
@@ -614,8 +669,18 @@ public class MenuScreen extends Screen {
         }
         if (dragHud >= 0) {
             Config c = Config.INSTANCE;
-            int x = Math.max(0, Math.min((int) click.x() - grabX, width - Hud.BOUNDS[dragHud][2]));
-            int y = Math.max(0, Math.min((int) click.y() - grabY, height - Hud.BOUNDS[dragHud][3]));
+            int w = Hud.BOUNDS[dragHud][2], h = Hud.BOUNDS[dragHud][3];
+            int x = Math.max(0, Math.min((int) click.x() - grabX, width - w));
+            int y = Math.max(0, Math.min((int) click.y() - grabY, height - h));
+            guideX = guideY = -1;
+            if (c.snap) {
+                int[] sx = snap(x, w, width, 0);
+                int[] sy = snap(y, h, height, 1);
+                x = sx[0];
+                guideX = sx[1];
+                y = sy[0];
+                guideY = sy[1];
+            }
             switch (dragHud) {
                 case Hud.TARGET -> { c.targetX = x; c.targetY = y; }
                 case Hud.ARMOR -> { c.armorX = x; c.armorY = y; }
@@ -630,8 +695,36 @@ public class MenuScreen extends Screen {
         return false;
     }
 
+    /** Возвращает {позиция, линия-подсказка}: края, центр экрана и оси других элементов. */
+    private int[] snap(int pos, int size, int screen, int axis) {
+        List<int[]> targets = new ArrayList<>(); // {позиция, линия}
+        targets.add(new int[]{4, 4});
+        targets.add(new int[]{screen - size - 4, screen - 4});
+        targets.add(new int[]{(screen - size) / 2, screen / 2});  // по центру
+        targets.add(new int[]{screen / 2 - size, screen / 2});    // край к центру
+        targets.add(new int[]{screen / 2, screen / 2});
+        for (int i = 0; i < Hud.BOUNDS.length; i++) {
+            int[] b = Hud.BOUNDS[i];
+            if (i == dragHud || b[2] == 0) continue;
+            int start = b[axis], length = b[axis + 2];
+            targets.add(new int[]{start, start});
+            targets.add(new int[]{start + length - size, start + length});
+            targets.add(new int[]{start + (length - size) / 2, start + length / 2});
+        }
+        int[] best = {pos, -1};
+        int distance = 7;
+        for (int[] t : targets) {
+            if (t[0] >= 0 && t[0] <= screen - size && Math.abs(t[0] - pos) < distance) {
+                distance = Math.abs(t[0] - pos);
+                best = new int[]{t[0], t[1]};
+            }
+        }
+        return best;
+    }
+
     @Override
     public boolean mouseReleased(Click click) {
+        guideX = guideY = -1;
         dragHud = -1;
         dragSlider = null;
         dragWheel = dragValue = false;

@@ -2,6 +2,9 @@ package com.example.visualhud.mixin;
 
 import com.example.visualhud.ChamsState;
 import com.example.visualhud.Fx;
+import com.example.visualhud.Models;
+import net.minecraft.client.render.RenderLayer;
+import net.minecraft.client.render.entity.state.PlayerEntityRenderState;
 import net.minecraft.client.render.entity.LivingEntityRenderer;
 import net.minecraft.client.render.entity.state.LivingEntityRenderState;
 import net.minecraft.entity.LivingEntity;
@@ -30,5 +33,12 @@ public class LivingEntityRendererMixin {
     private void visualhud$tint(LivingEntityRenderState state, CallbackInfoReturnable<Integer> cir) {
         int color = ((ChamsState) state).visualhud$getColor();
         if (color != 0) cir.setReturnValue(color);
+    }
+
+    @Inject(method = "getRenderLayer(Lnet/minecraft/client/render/entity/state/LivingEntityRenderState;ZZZ)Lnet/minecraft/client/render/RenderLayer;",
+            at = @At("HEAD"), cancellable = true)
+    private void visualhud$hideBody(LivingEntityRenderState state, boolean visible, boolean translucent, boolean outline,
+                                    CallbackInfoReturnable<RenderLayer> cir) {
+        if (state instanceof PlayerEntityRenderState player && Models.of(player) != 0) cir.setReturnValue(null);
     }
 }

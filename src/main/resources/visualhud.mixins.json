@@ -11,7 +11,12 @@
     "LivingEntityRenderStateMixin",
     "LivingEntityMixin",
     "MinecraftClientMixin",
-    "WorldRendererMixin"
+    "WorldRendererMixin",
+    "FogRendererMixin",
+    "WeatherRenderingMixin",
+    "WorldMixin",
+    "ClientWorldMixin",
+    "PlayerEntityRendererMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -46,7 +46,7 @@ public final class Hud {
         if (c.armorHud) armor(ctx, client, preview);
         if (c.effectsHud) effects(ctx, client, preview);
         if (c.targetHud) target(ctx, client, target == null && preview ? client.player : target);
-        if (c.keystrokes) keys(ctx, client);
+        if (c.keystrokes && (c.wasd || c.cps)) keys(ctx, client);
         if (c.infoHud) info(ctx, client);
         if (c.counters) counters(ctx, client, preview);
     }
@@ -120,15 +120,22 @@ public final class Hud {
         leftWas = attack;
         rightWas = use;
 
-        begin(ctx, KEYS, c.keysX < 0 ? 6 : c.keysX, c.keysY < 0 ? ctx.getScaledWindowHeight() - 84 : c.keysY,
-                64, 78, c.keysScale);
-        key(ctx, 22, 0, 20, 20, "W", client.options.forwardKey.isPressed());
-        key(ctx, 0, 22, 20, 20, "A", client.options.leftKey.isPressed());
-        key(ctx, 22, 22, 20, 20, "S", client.options.backKey.isPressed());
-        key(ctx, 44, 22, 20, 20, "D", client.options.rightKey.isPressed());
-        key(ctx, 0, 44, 31, 20, "L " + l, attack);
-        key(ctx, 33, 44, 31, 20, "R " + r, use);
-        key(ctx, 0, 66, 64, 12, "___", client.options.jumpKey.isPressed());
+        int height = (c.wasd ? 56 : 0) + (c.cps ? 22 : 0);
+        begin(ctx, KEYS, c.keysX < 0 ? 6 : c.keysX, c.keysY < 0 ? ctx.getScaledWindowHeight() - height - 6 : c.keysY,
+                64, height, c.keysScale);
+        int y = 0;
+        if (c.wasd) {
+            key(ctx, 22, 0, 20, 20, "W", client.options.forwardKey.isPressed());
+            key(ctx, 0, 22, 20, 20, "A", client.options.leftKey.isPressed());
+            key(ctx, 22, 22, 20, 20, "S", client.options.backKey.isPressed());
+            key(ctx, 44, 22, 20, 20, "D", client.options.rightKey.isPressed());
+            key(ctx, 0, 44, 64, 10, "___", client.options.jumpKey.isPressed());
+            y = 56;
+        }
+        if (c.cps) {
+            key(ctx, 0, y, 31, 20, "L " + l, attack);
+            key(ctx, 33, y, 31, 20, "R " + r, use);
+        }
         end(ctx);
     }
 

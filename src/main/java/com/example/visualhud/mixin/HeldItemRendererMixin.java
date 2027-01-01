@@ -1,6 +1,7 @@
 package com.example.visualhud.mixin;
 
 import com.example.visualhud.Config;
+import com.example.visualhud.Knife;
 import net.minecraft.client.network.AbstractClientPlayerEntity;
 import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.item.HeldItemRenderer;
@@ -18,10 +19,16 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(HeldItemRenderer.class)
 public class HeldItemRendererMixin {
-    @Inject(method = "renderFirstPersonItem", at = @At("HEAD"))
+    @Inject(method = "renderFirstPersonItem", at = @At("HEAD"), cancellable = true)
     private void visualhud$before(AbstractClientPlayerEntity player, float tickProgress, float pitch, Hand hand,
                                   float swingProgress, ItemStack item, float equipProgress, MatrixStack matrices,
                                   OrderedRenderCommandQueue queue, int light, CallbackInfo ci) {
+        if (hand == Hand.MAIN_HAND && Knife.active(item) && !player.isInvisible()) {
+            float dir = player.getMainArm() == Arm.RIGHT ? 1f : -1f;
+            Knife.draw(queue, matrices, light, dir, swingProgress, equipProgress);
+            ci.cancel();
+            return;
+        }
         matrices.push();
         Config c = Config.INSTANCE;
         Arm arm = hand == Hand.MAIN_HAND ? player.getMainArm() : player.getMainArm().getOpposite();

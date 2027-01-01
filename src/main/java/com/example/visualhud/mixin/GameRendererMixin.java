@@ -3,6 +3,7 @@ package com.example.visualhud.mixin;
 import com.example.visualhud.Config;
 import com.example.visualhud.MenuScreen;
 import com.example.visualhud.VisualHud;
+import com.example.visualhud.Zoom;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.Camera;
 import net.minecraft.client.render.GameRenderer;
@@ -24,7 +25,7 @@ public class GameRendererMixin {
             // пропорция сохраняет приближение подзорной трубы и эффект бега
             fov = Math.min(170f, fov * c.fov / MinecraftClient.getInstance().options.getFov().getValue());
         }
-        if (c.zoom && VisualHud.zoomKey.isPressed()) fov /= c.zoomFactor;
+        fov /= Zoom.factor(VisualHud.zoomKey.isPressed());
         cir.setReturnValue(fov);
     }
 

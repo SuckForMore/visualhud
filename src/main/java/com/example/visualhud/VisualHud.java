@@ -6,6 +6,9 @@ import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.render.entity.PlayerEntityRenderer;
+import net.minecraft.client.world.ClientWorld;
+import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRegistrationCallback;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.render.RenderTickCounter;
@@ -48,6 +51,9 @@ public class VisualHud implements ClientModInitializer {
             return ActionResult.PASS;
         });
         ClientTickEvents.END_CLIENT_TICK.register(this::tick);
+        LivingEntityFeatureRendererRegistrationCallback.EVENT.register((type, renderer, helper, context) -> {
+            if (renderer instanceof PlayerEntityRenderer<?> playerRenderer) helper.register(new ModelFeature(playerRenderer));
+        });
         HudElementRegistry.addLast(Identifier.of("visualhud", "hud"), this::render);
     }
 
@@ -67,10 +73,17 @@ public class VisualHud implements ClientModInitializer {
         if (client.world == null || client.player == null) {
             target = null;
             Fx.HITS.clear();
+            Scenery.clear();
             return;
         }
         pearl(client);
+        while (zoomKey.wasPressed()) Zoom.press();
+        Binds.tick(client);
         if (client.isPaused()) return;
+        Scenery.tick(client);
+        if (Config.INSTANCE.customTime && client.world.getLevelProperties() instanceof ClientWorld.Properties properties) {
+            properties.setTimeOfDay((long) (Config.INSTANCE.timeHours * 1000));
+        }
         // серия сбрасывается, если ударили тебя или прошло 3 секунды
         if (client.player.hurtTime > 0 || (comboTicks > 0 && --comboTicks == 0)) combo = 0;
 
@@ -97,6 +110,7 @@ public class VisualHud implements ClientModInitializer {
         if (client.world == null) return;
         Config c = Config.INSTANCE;
         float progress = client.getRenderTickCounter().getTickProgress(false);
+        if (client.player != null) Scenery.draw(client, progress);
         Fx.HITS.forEach((e, ticks) -> {
             if (e.isInvisible()) return;
             float age = Math.max(0, ticks - 1 + progress);

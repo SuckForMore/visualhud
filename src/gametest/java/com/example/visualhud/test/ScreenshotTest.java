@@ -1,13 +1,22 @@
 package com.example.visualhud.test;
 
+import com.example.visualhud.BindsScreen;
+import com.example.visualhud.Binds;
 import com.example.visualhud.Config;
+import com.example.visualhud.Hud;
+import com.example.visualhud.Knife;
+import com.example.visualhud.Models;
+import com.example.visualhud.Scenery;
+import com.example.visualhud.Zoom;
 import com.example.visualhud.Fx;
 import com.example.visualhud.MenuScreen;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.option.Perspective;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.mob.ZombieEntity;
+import org.lwjgl.glfw.GLFW;
 
 /** Запускает настоящую игру, кликает по меню мышкой и делает скриншоты. */
 @SuppressWarnings("UnstableApiUsage")
@@ -61,7 +70,7 @@ public class ScreenshotTest implements FabricClientGameTest {
                 context.setScreen(() -> {
                     Config.INSTANCE.menuTheme = t;
                     Config.INSTANCE.menuStyle = t == 3 ? 1 : t == 2 ? 2 : 0;
-                    MenuScreen.tab = t == 5 ? 5 : 0;
+                    MenuScreen.tab = t == 5 ? 5 : t;
                     return new MenuScreen();
                 });
                 context.waitTicks(5);
@@ -89,7 +98,7 @@ public class ScreenshotTest implements FabricClientGameTest {
 
             // круг цветов
             context.setScreen(() -> {
-                MenuScreen.tab = 1;
+                MenuScreen.tab = 0;
                 return new MenuScreen();
             });
             context.waitTicks(3);
@@ -106,6 +115,201 @@ public class ScreenshotTest implements FabricClientGameTest {
             context.waitTicks(3);
             int after = context.computeOnClient(client -> Config.INSTANCE.auraColor1);
             if (after == before) throw new AssertionError("color wheel не изменил цвет");
+
+            extras(context, game);
+        }
+    }
+
+    /** Новые функции версии 3.0. */
+    private static void extras(ClientGameTestContext context, TestSingleplayerContext game) {
+        // бинды: окно и настоящее нажатие клавиши
+        context.setScreen(() -> {
+            Config c = Config.INSTANCE;
+            Binds.Bind bind = new Binds.Bind();
+            bind.key = GLFW.GLFW_KEY_H;
+            bind.command = "/tp @s 8 -60 0";
+            c.binds.clear();
+            c.binds.add(bind);
+            return new BindsScreen(null);
+        });
+        context.waitTicks(5);
+        context.takeScreenshot("binds");
+        context.setScreen(() -> null);
+        context.waitTicks(5);
+        context.getInput().pressKey(GLFW.GLFW_KEY_H);
+        context.waitTicks(20);
+        double x = context.computeOnClient(client -> client.player.getX());
+        if (x < 6) throw new AssertionError("бинд не отправил команду, x = " + x);
+
+        // кратный зум: два нажатия
+        context.runOnClient(client -> {
+            Config c = Config.INSTANCE;
+            c.zoom = true;
+            c.zoomMode = 1;
+        });
+        context.getInput().pressKey(GLFW.GLFW_KEY_C);
+        context.waitTicks(2);
+        context.getInput().pressKey(GLFW.GLFW_KEY_C);
+        context.waitTicks(20);
+        if (Zoom.level != 2) throw new AssertionError("зум: ступень " + Zoom.level);
+        context.takeScreenshot("zoom-2");
+
+        // магнит: тащим броню почти в центр по высоте
+        context.runOnClient(client -> {
+            Zoom.level = 0;
+            Config.INSTANCE.menuStyle = 0;
+            Config.INSTANCE.zoom = false;
+        });
+        context.setScreen(() -> {
+            MenuScreen.tab = 2;
+            return new MenuScreen();
+        });
+        context.waitTicks(5);
+        int[] armor = context.computeOnClient(client -> Hud.BOUNDS[Hud.ARMOR].clone());
+        int height = context.computeOnClient(client -> client.getWindow().getScaledHeight());
+        double scale = context.computeOnClient(client -> (double) client.getWindow().getScaleFactor());
+        int center = (height - armor[3]) / 2;
+        context.getInput().setCursorPos((armor[0] + 2) * scale, (armor[1] + 2) * scale);
+        context.waitTicks(1);
+        context.getInput().holdMouse(0);
+        context.waitTicks(1);
+        context.getInput().setCursorPos((armor[0] + 2) * scale, (center + 2 + 3) * scale);
+        context.waitTicks(3);
+        context.takeScreenshot("snap");
+        context.getInput().releaseMouse(0);
+        int armorY = context.computeOnClient(client -> Config.INSTANCE.armorY);
+        if (armorY != center) throw new AssertionError("магнит: " + armorY + " вместо " + center);
+        for (int tab : new int[]{3, 4}) {
+            context.setScreen(() -> {
+                MenuScreen.tab = tab;
+                return new MenuScreen();
+            });
+            context.waitTicks(3);
+            context.takeScreenshot("tab-" + tab);
+        }
+        context.setScreen(() -> null);
+
+        // нож в руке
+        game.getServer().runCommand("tp @p 0 -60 0 0 10");
+        context.runOnClient(client -> {
+            Config c = Config.INSTANCE;
+            c.resetPositions();
+            c.keystrokes = c.infoHud = c.counters = c.warnings = c.targetHud = false;
+            c.hitBox = false;
+            c.knife = true;
+        });
+        for (int knife = 0; knife < Knife.NAMES.length; knife++) {
+            int k = knife;
+            context.runOnClient(client -> Config.INSTANCE.knifeType = k);
+            context.waitTicks(10);
+            context.takeScreenshot("knife-" + knife);
+        }
+
+        // модельки и шляпы
+        game.getServer().runCommand("kill @e[type=husk]");
+        context.runOnClient(client -> {
+            client.options.setPerspective(Perspective.THIRD_PERSON_FRONT);
+            Config.INSTANCE.knife = false;
+        });
+        for (int model = 0; model < Models.NAMES.length; model++) {
+            int m = model;
+            context.runOnClient(client -> {
+                Config.INSTANCE.myModel = m;
+                Config.INSTANCE.hat = 0;
+            });
+            context.waitTicks(10);
+            context.takeScreenshot("model-" + model);
+        }
+        for (int hat = 1; hat < Scenery.HATS.length; hat++) {
+            int h = hat;
+            context.runOnClient(client -> {
+                Config.INSTANCE.myModel = 0;
+                Config.INSTANCE.hat = h;
+            });
+            context.waitTicks(5);
+            context.takeScreenshot("hat-" + hat);
+        }
+
+        // следы и круг от прыжка
+        context.runOnClient(client -> {
+            Config c = Config.INSTANCE;
+            client.options.setPerspective(Perspective.THIRD_PERSON_BACK);
+            c.hat = 0;
+            c.jumpCircle = c.trail = true;
+            c.trailSeconds = 5f;
+            client.player.setPitch(35);
+        });
+        for (int style = 0; style < Scenery.TRAILS.length; style++) {
+            int t = style;
+            context.runOnClient(client -> {
+                Config.INSTANCE.trailStyle = t;
+                Config.INSTANCE.jumpStyle = t;
+                Scenery.clear();
+            });
+            context.getInput().holdKey(options -> options.forwardKey);
+            context.waitTicks(16);
+            context.getInput().releaseKey(options -> options.forwardKey);
+            context.waitTicks(8);
+            context.getInput().holdKey(options -> options.jumpKey);
+            context.waitTicks(3);
+            context.getInput().releaseKey(options -> options.jumpKey);
+            context.waitTicks(7);
+            context.takeScreenshot("trail-" + style);
+        }
+
+        // трейсеры
+        context.runOnClient(client -> {
+            Config c = Config.INSTANCE;
+            client.options.setPerspective(Perspective.FIRST_PERSON);
+            c.jumpCircle = c.trail = false;
+            c.tracers = true;
+            client.player.setPitch(-10);
+        });
+        game.getServer().runCommand("execute at @p run summon arrow ~-6 ~4 ~8 {Motion:[1.0,0.3,0.0]}");
+        context.waitTicks(8);
+        context.takeScreenshot("tracer");
+
+        // частицы с неба
+        for (int shape = 0; shape < Scenery.SKY.length; shape++) {
+            int s = shape;
+            context.runOnClient(client -> {
+                Config c = Config.INSTANCE;
+                c.tracers = false;
+                c.skyParticles = true;
+                c.skyShape = s;
+                c.skyColor = 0xFF4080;
+                c.skyRate = 100f;
+                c.skySize = 1.5f;
+                Scenery.clear();
+            });
+            context.waitTicks(30);
+            context.takeScreenshot("sky-" + shape);
+        }
+
+        // время, туман, погода
+        context.runOnClient(client -> {
+            Config c = Config.INSTANCE;
+            c.skyParticles = false;
+            c.customTime = true;
+            c.timeHours = 18f;
+        });
+        context.waitTicks(40);
+        context.takeScreenshot("time-night");
+        context.runOnClient(client -> {
+            Config.INSTANCE.timeHours = 6f;
+            Config.INSTANCE.fog = true;
+            Config.INSTANCE.fogDistance = 32f;
+        });
+        context.waitTicks(20);
+        context.takeScreenshot("fog");
+        for (int weather = 2; weather <= 3; weather++) {
+            int w = weather;
+            context.runOnClient(client -> {
+                Config.INSTANCE.fog = false;
+                Config.INSTANCE.weather = w;
+            });
+            context.waitTicks(40);
+            context.takeScreenshot("weather-" + weather);
         }
     }
 

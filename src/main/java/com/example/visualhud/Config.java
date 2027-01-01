@@ -43,6 +43,21 @@ public class Config {
     // pvp / pve
     public boolean keystrokes = false, infoHud = false, showCoords = true, showPing = true;
     public boolean counters = false, combo = false, warnings = false, zoom = false;
+    public boolean wasd = true, cps = true, snap = true;
+    public int zoomMode = 0, zoomSteps = 3;
+
+    // мир
+    public boolean fog = false, customTime = false, skyParticles = false;
+    public int fogColor = 0x9070C0, weather = 0, skyShape = 0, skyColor = 0xFFFFFF;
+    public float fogDistance = 48f, timeHours = 6f, skyRate = 30f, skyRadius = 10f, skySeconds = 4f, skySpeed = 1.2f, skySize = 1f;
+
+    // косметика
+    public boolean jumpCircle = false, trail = false, tracers = false, hatOthers = false;
+    public boolean knife = false, knifeWeaponOnly = true;
+    public int jumpStyle = 0, jumpColor = 0xB04CFF, trailStyle = 0, trailColor = 0x35E0FF, tracerColor = 0xFFD040;
+    public int hat = 0, hatColor = 0xE0283C, myModel = 0, otherModel = 0, knifeType = 0, knifeColor = 0xB8BEC8;
+    public float trailSeconds = 1.5f;
+    public java.util.List<Binds.Bind> binds = new java.util.ArrayList<>();
     public float keysScale = 1f, infoScale = 1f, countScale = 1f, zoomFactor = 4f, crossSize = 1f;
     public int keysX = -1, keysY = -1, infoX = -1, infoY = -1, countX = -1, countY = -1;
     public int crosshair = 0, crossColor = 0x00FF88;
