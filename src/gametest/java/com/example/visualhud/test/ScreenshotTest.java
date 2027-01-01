@@ -162,6 +162,9 @@ public class ScreenshotTest implements FabricClientGameTest {
             Zoom.level = 0;
             Config.INSTANCE.menuStyle = 0;
             Config.INSTANCE.zoom = false;
+            // подальше от окна меню, чтобы клик попал в худ, а не в меню
+            Config.INSTANCE.armorX = 370;
+            Config.INSTANCE.armorY = 12;
         });
         context.setScreen(() -> {
             MenuScreen.tab = 2;
