@@ -206,6 +206,7 @@ public class ScreenshotTest implements FabricClientGameTest {
             c.watermark = c.effectsHud = true;
             c.hitBox = false;
             c.knife = true;
+            client.inGameHud.getChatHud().clear(false);
         });
         for (int knife = 0; knife < Knife.NAMES.length; knife++) {
             int k = knife;
@@ -220,6 +221,7 @@ public class ScreenshotTest implements FabricClientGameTest {
             client.options.setPerspective(Perspective.THIRD_PERSON_FRONT);
             Config.INSTANCE.knife = false;
         });
+        context.waitTicks(60); // пока рассеется дым от моба
         for (int model = 0; model < Models.NAMES.length; model++) {
             int m = model;
             context.runOnClient(client -> {
@@ -264,6 +266,18 @@ public class ScreenshotTest implements FabricClientGameTest {
             context.getInput().releaseKey(options -> options.jumpKey);
             context.waitTicks(7);
             context.takeScreenshot("trail-" + style);
+            // тот же след спереди и сверху
+            context.runOnClient(client -> {
+                client.options.setPerspective(Perspective.THIRD_PERSON_FRONT);
+                client.player.setPitch(-35);
+                client.inGameHud.getChatHud().clear(false);
+            });
+            context.waitTicks(3);
+            context.takeScreenshot("trailfront-" + style);
+            context.runOnClient(client -> {
+                client.options.setPerspective(Perspective.THIRD_PERSON_BACK);
+                client.player.setPitch(35);
+            });
         }
 
         // трейсеры
@@ -300,12 +314,12 @@ public class ScreenshotTest implements FabricClientGameTest {
             Config c = Config.INSTANCE;
             c.skyParticles = false;
             c.customTime = true;
-            c.timeHours = 18f;
+            c.timeHours = 0f;
         });
         context.waitTicks(40);
         context.takeScreenshot("time-night");
         context.runOnClient(client -> {
-            Config.INSTANCE.timeHours = 6f;
+            Config.INSTANCE.timeHours = 12f;
             Config.INSTANCE.fog = true;
             Config.INSTANCE.fogDistance = 32f;
         });

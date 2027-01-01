@@ -31,8 +31,8 @@ public final class Knife {
 
         m.push();
         if (c.hands) m.translate(side * c.handSide, c.handHeight, -c.handDistance);
-        m.translate(side * (0.42f - 0.35f * arc), -0.42f - equipProgress * 0.7f + 0.12f * wave, -0.75f - 0.15f * wave);
-        float scale = 0.5f * (c.hands ? c.handScale : 1f);
+        m.translate(side * (0.36f - 0.35f * arc), -0.27f - equipProgress * 0.7f + 0.08f * wave, -0.75f - 0.15f * wave);
+        float scale = 0.55f * (c.hands ? c.handScale : 1f);
         m.scale(scale, scale, scale);
         m.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(side * (15 + 25 * arc)));
         m.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side * (18 + 55 * wave)));
@@ -40,8 +40,8 @@ public final class Knife {
 
         // рукав и перчатка
         m.push();
-        m.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side * -28));
-        m.multiply(RotationAxis.POSITIVE_X.rotationDegrees(35));
+        m.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side * 18));
+        m.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-30));
         Mesh.box(queue, m, light, overlay, 0x3A4A32, -2.6f, -18, -2.6f, 2.6f, -5, 2.6f);
         Mesh.box(queue, m, light, overlay, 0x2C3826, -2.8f, -6, -2.8f, 2.8f, -4, 2.8f);
         Mesh.box(queue, m, light, overlay, 0x1E1E22, -2.3f, -4, -2.3f, 2.3f, 0, 2.3f);
@@ -53,7 +53,7 @@ public final class Knife {
         }
         Mesh.box(queue, m, light, overlay, 0x1E1E22, side * -2.6f - 0.8f, -0.5f, -2.4f, side * -2.6f + 0.8f, 3.2f, -0.8f);
 
-        m.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(side * 55));
+        m.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(side * -5));
         blade(queue, m, light, Math.floorMod(c.knifeType, NAMES.length), c.knifeColor, swingProgress);
         m.pop();
     }

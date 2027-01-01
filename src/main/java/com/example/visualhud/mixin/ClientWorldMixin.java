@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 public class ClientWorldMixin {
     @ModifyVariable(method = "setTime(JJZ)V", at = @At("HEAD"), argsOnly = true, ordinal = 1)
     private long visualhud$timeOfDay(long value) {
-        return Config.INSTANCE.customTime ? (long) (Config.INSTANCE.timeHours * 1000) : value;
+        return Config.INSTANCE.customTime ? Config.INSTANCE.dayTime() : value;
     }
 
     @ModifyVariable(method = "setTime(JJZ)V", at = @At("HEAD"), argsOnly = true, ordinal = 0)

@@ -49,7 +49,7 @@ public class Config {
     // мир
     public boolean fog = false, customTime = false, skyParticles = false;
     public int fogColor = 0x9070C0, weather = 0, skyShape = 0, skyColor = 0xFFFFFF;
-    public float fogDistance = 48f, timeHours = 6f, skyRate = 30f, skyRadius = 10f, skySeconds = 4f, skySpeed = 1.2f, skySize = 1f;
+    public float fogDistance = 48f, timeHours = 12f, skyRate = 30f, skyRadius = 10f, skySeconds = 4f, skySpeed = 1.2f, skySize = 1f;
 
     // косметика
     public boolean jumpCircle = false, trail = false, tracers = false, hatOthers = false;
@@ -58,6 +58,11 @@ public class Config {
     public int hat = 0, hatColor = 0xE0283C, myModel = 0, otherModel = 0, knifeType = 0, knifeColor = 0xB8BEC8;
     public float trailSeconds = 1.5f;
     public java.util.List<Binds.Bind> binds = new java.util.ArrayList<>();
+
+    /** Часы на обычных часах -> время суток в игре (0 тиков = 6 утра). */
+    public long dayTime() {
+        return (long) (((timeHours + 18) % 24) * 1000);
+    }
     public float keysScale = 1f, infoScale = 1f, countScale = 1f, zoomFactor = 4f, crossSize = 1f;
     public int keysX = -1, keysY = -1, infoX = -1, infoY = -1, countX = -1, countY = -1;
     public int crosshair = 0, crossColor = 0x00FF88;

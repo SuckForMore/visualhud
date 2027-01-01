@@ -82,7 +82,7 @@ public class VisualHud implements ClientModInitializer {
         if (client.isPaused()) return;
         Scenery.tick(client);
         if (Config.INSTANCE.customTime && client.world.getLevelProperties() instanceof ClientWorld.Properties properties) {
-            properties.setTimeOfDay((long) (Config.INSTANCE.timeHours * 1000));
+            properties.setTimeOfDay(Config.INSTANCE.dayTime());
         }
         // серия сбрасывается, если ударили тебя или прошло 3 секунды
         if (client.player.hurtTime > 0 || (comboTicks > 0 && --comboTicks == 0)) combo = 0;

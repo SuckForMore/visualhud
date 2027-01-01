@@ -228,7 +228,7 @@ public class MenuScreen extends Screen {
             case 4 -> {
                 header("Время и погода");
                 toggle("Своё время суток", () -> c.customTime, () -> c.customTime = !c.customTime);
-                slider("Время (x1000)", 0f, 24f, 0.5f, () -> c.timeHours, v -> c.timeHours = v);
+                slider("Время суток, ч", 0f, 23.5f, 0.5f, () -> c.timeHours, v -> c.timeHours = v);
                 cycle("Погода", WEATHER, () -> c.weather, v -> c.weather = v);
                 header("Туман");
                 toggle("Свой туман", () -> c.fog, () -> c.fog = !c.fog);
