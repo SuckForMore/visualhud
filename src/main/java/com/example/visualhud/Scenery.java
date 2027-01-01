@@ -268,8 +268,8 @@ public final class Scenery {
                 double yaw = Math.toRadians(step.yaw);
                 Vec3d f = new Vec3d(-Math.sin(yaw), 0, Math.cos(yaw));
                 Vec3d r = new Vec3d(f.z, 0, -f.x);
-                foot(step.pos, f, r, 0.04, 0.17, 0.08, argb(c.trailColor, alpha));
-                foot(step.pos, f, r, -0.14, -0.05, 0.065, argb(c.trailColor, alpha));
+                foot(step.pos, f, r, 0.04, 0.23, 0.11, argb(c.trailColor, alpha));
+                foot(step.pos, f, r, -0.19, -0.06, 0.09, argb(c.trailColor, alpha));
             }
             return;
         }
