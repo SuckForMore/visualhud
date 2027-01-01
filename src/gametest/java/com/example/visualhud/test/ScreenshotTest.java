@@ -257,27 +257,15 @@ public class ScreenshotTest implements FabricClientGameTest {
                 Config.INSTANCE.jumpStyle = t;
                 Scenery.clear();
             });
-            context.getInput().holdKey(options -> options.forwardKey);
+            context.getInput().holdKey(options -> options.rightKey);
             context.waitTicks(16);
-            context.getInput().releaseKey(options -> options.forwardKey);
+            context.getInput().releaseKey(options -> options.rightKey);
             context.waitTicks(8);
             context.getInput().holdKey(options -> options.jumpKey);
             context.waitTicks(3);
             context.getInput().releaseKey(options -> options.jumpKey);
             context.waitTicks(7);
             context.takeScreenshot("trail-" + style);
-            // тот же след спереди и сверху
-            context.runOnClient(client -> {
-                client.options.setPerspective(Perspective.THIRD_PERSON_FRONT);
-                client.player.setPitch(-35);
-                client.inGameHud.getChatHud().clear(false);
-            });
-            context.waitTicks(3);
-            context.takeScreenshot("trailfront-" + style);
-            context.runOnClient(client -> {
-                client.options.setPerspective(Perspective.THIRD_PERSON_BACK);
-                client.player.setPitch(35);
-            });
         }
 
         // трейсеры

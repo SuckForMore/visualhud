@@ -70,9 +70,13 @@ public final class Scenery {
             int style = Math.floorMod(c.trailStyle, TRAILS.length);
             if (style == 3) {
                 if (p.isOnGround() && pos.squaredDistanceTo(lastStep) > 0.55) {
-                    double yaw = Math.toRadians(p.getYaw());
+                    // носок смотрит туда, куда идём, а не куда смотрим
+                    Vec3d move = pos.subtract(lastStep);
+                    float heading = move.lengthSquared() < 4
+                            ? (float) Math.toDegrees(Math.atan2(-move.x, move.z)) : p.getYaw();
+                    double yaw = Math.toRadians(heading);
                     double side = leftFoot ? 0.18 : -0.18;
-                    STEPS.add(new Mark(pos.add(Math.cos(yaw) * side, 0.02, Math.sin(yaw) * side), now, p.getYaw()));
+                    STEPS.add(new Mark(pos.add(Math.cos(yaw) * side, 0.02, Math.sin(yaw) * side), now, heading));
                     leftFoot = !leftFoot;
                     lastStep = pos;
                 }
