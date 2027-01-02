@@ -3,6 +3,7 @@ package com.example.visualhud.test;
 import com.example.visualhud.BindsScreen;
 import com.example.visualhud.Binds;
 import com.example.visualhud.Config;
+import com.example.visualhud.Hats;
 import com.example.visualhud.Hud;
 import com.example.visualhud.Knife;
 import com.example.visualhud.Models;
@@ -17,6 +18,17 @@ import net.minecraft.client.option.Perspective;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.mob.ZombieEntity;
 import org.lwjgl.glfw.GLFW;
+
+import java.io.IOException;
+import java.net.StandardProtocolFamily;
+import java.net.UnixDomainSocketAddress;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.channels.ServerSocketChannel;
+import java.nio.channels.SocketChannel;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 /** Запускает настоящую игру, кликает по меню мышкой и делает скриншоты. */
 @SuppressWarnings("UnstableApiUsage")
@@ -118,6 +130,7 @@ public class ScreenshotTest implements FabricClientGameTest {
             if (after == before) throw new AssertionError("color wheel не изменил цвет");
 
             extras(context, game);
+            version4(context, game);
         }
     }
 
@@ -231,7 +244,7 @@ public class ScreenshotTest implements FabricClientGameTest {
             context.waitTicks(10);
             context.takeScreenshot("model-" + model);
         }
-        for (int hat = 1; hat < Scenery.HATS.length; hat++) {
+        for (int hat = 1; hat < Hats.NAMES.length; hat++) {
             int h = hat;
             context.runOnClient(client -> {
                 Config.INSTANCE.myModel = 0;
@@ -322,6 +335,205 @@ public class ScreenshotTest implements FabricClientGameTest {
             context.waitTicks(40);
             context.takeScreenshot("weather-" + weather);
         }
+    }
+
+    /** Новое в версии 4.0. */
+    private static void version4(ClientGameTestContext context, TestSingleplayerContext game) {
+        // туман вместе со своим дождём: раньше весь экран был одного цвета
+        context.runOnClient(client -> {
+            Config c = Config.INSTANCE;
+            client.options.setPerspective(Perspective.FIRST_PERSON);
+            client.player.setPitch(15);
+            c.customTime = true;
+            c.timeHours = 12f;
+            c.weather = 2;
+            c.fog = true;
+            c.fogDistance = 48f;
+            c.fogDensity = 0.85f;
+            c.hat = 0;
+            c.trail = c.jumpCircle = c.skyParticles = false;
+            client.inGameHud.getChatHud().clear(false);
+        });
+        game.getServer().runCommand("summon husk ~ ~ ~4 {NoAI:1b}");
+        context.waitTicks(60);
+        context.takeScreenshot("v4-fograin");
+        context.runOnClient(client -> {
+            Config c = Config.INSTANCE;
+            c.weather = 1;
+            c.fogDensity = 0.4f;
+            c.fogColorMode = 2;
+        });
+        context.waitTicks(10);
+        context.takeScreenshot("v4-fogthin");
+        context.runOnClient(client -> Config.INSTANCE.fog = false);
+        game.getServer().runCommand("kill @e[type=husk]");
+
+        // прокрут бабочки и окраски
+        context.runOnClient(client -> {
+            Config c = Config.INSTANCE;
+            c.knife = true;
+            c.knifeType = 2;
+            c.knifeFinish = 1;
+        });
+        context.waitTicks(40);
+        context.takeScreenshot("v4-butterfly");
+        context.runOnClient(client -> Knife.inspect());
+        context.waitTicks(6);
+        context.takeScreenshot("v4-flip");
+        context.runOnClient(client -> {
+            Config.INSTANCE.knifeType = 1;
+            Config.INSTANCE.knifeFinish = 2;
+        });
+        context.waitTicks(40);
+        context.takeScreenshot("v4-karambit");
+
+        // шляпы на моделях и вид сбоку
+        context.runOnClient(client -> {
+            Config c = Config.INSTANCE;
+            c.knife = false;
+            client.options.setPerspective(Perspective.THIRD_PERSON_FRONT);
+            client.player.setPitch(0);
+            client.options.getFov().setValue(35);
+        });
+        for (int hat = 1; hat < Hats.NAMES.length; hat++) {
+            int h = hat;
+            context.runOnClient(client -> {
+                Config.INSTANCE.hat = h;
+                Config.INSTANCE.myModel = h % Models.NAMES.length;
+            });
+            context.waitTicks(8);
+            context.takeScreenshot("v4-hat-" + hat);
+        }
+
+        // круги прыжка: три движения
+        context.runOnClient(client -> {
+            Config c = Config.INSTANCE;
+            client.options.getFov().setValue(70);
+            client.options.setPerspective(Perspective.THIRD_PERSON_BACK);
+            client.player.setPitch(45);
+            c.hat = 0;
+            c.myModel = 0;
+            c.jumpCircle = true;
+            c.jumpStyle = 0;
+            c.jumpSeconds = 2f;
+        });
+        for (int mode = 0; mode < Scenery.JUMP_MODES.length; mode++) {
+            int m = mode;
+            context.runOnClient(client -> {
+                Config.INSTANCE.jumpMode = m;
+                Scenery.clear();
+            });
+            context.getInput().holdKey(options -> options.jumpKey);
+            context.waitTicks(3);
+            context.getInput().releaseKey(options -> options.jumpKey);
+            context.waitTicks(14);
+            context.takeScreenshot("v4-jump-" + mode);
+            context.waitTicks(30);
+        }
+
+        // меню можно утащить в сторону
+        context.setScreen(() -> {
+            Config c = Config.INSTANCE;
+            client().options.setPerspective(Perspective.FIRST_PERSON);
+            c.jumpCircle = false;
+            c.musicHud = true;
+            c.menuStyle = 0;
+            c.menuDX = c.menuDY = 0;
+            MenuScreen.tab = 5;
+            return new MenuScreen();
+        });
+        context.waitTicks(5);
+        context.takeScreenshot("v4-misc");
+        double scale = context.computeOnClient(client -> (double) client.getWindow().getScaleFactor());
+        int[] title = context.computeOnClient(client -> ((MenuScreen) client.currentScreen).titlePoint());
+        context.getInput().setCursorPos(title[0] * scale, title[1] * scale);
+        context.waitTicks(1);
+        context.getInput().holdMouse(0);
+        context.waitTicks(1);
+        context.getInput().setCursorPos((title[0] + 90) * scale, (title[1] + 30) * scale);
+        context.waitTicks(3);
+        context.getInput().releaseMouse(0);
+        context.waitTicks(3);
+        context.takeScreenshot("v4-moved");
+        int moved = context.computeOnClient(client -> Config.INSTANCE.menuDX);
+        if (moved < 60) throw new AssertionError("меню не сдвинулось: " + moved);
+        context.setScreen(() -> {
+            Config.INSTANCE.menuDX = Config.INSTANCE.menuDY = 0;
+            return null;
+        });
+
+        discord(context);
+
+        // ChunkAnimator: прыжок в новое место
+        context.runOnClient(client -> {
+            Config c = Config.INSTANCE;
+            c.chunkAnim = true;
+            c.chunkSeconds = 3f;
+            c.chunkDepth = 32f;
+            client.player.setPitch(20);
+        });
+        game.getServer().runCommand("tp @p 4000 -60 4000 0 20");
+        context.waitTicks(15);
+        context.takeScreenshot("v4-chunks-rising");
+        game.getClientWorld().waitForChunksRender();
+        context.waitTicks(100);
+        context.takeScreenshot("v4-chunks-done");
+    }
+
+    private static net.minecraft.client.MinecraftClient client() {
+        return net.minecraft.client.MinecraftClient.getInstance();
+    }
+
+    /** Поддельный Discord на локальном сокете: проверяем, что мод шлёт статус. */
+    private static void discord(ClientGameTestContext context) {
+        Path path = Path.of("/tmp/discord-ipc-0");
+        StringBuffer received = new StringBuffer();
+        try {
+            Files.deleteIfExists(path);
+            ServerSocketChannel server = ServerSocketChannel.open(StandardProtocolFamily.UNIX);
+            server.bind(UnixDomainSocketAddress.of(path));
+            Thread thread = new Thread(() -> {
+                try (SocketChannel channel = server.accept()) {
+                    for (int frame = 0; frame < 2; frame++) {
+                        ByteBuffer header = readFully(channel, 8);
+                        header.getInt();
+                        received.append(new String(readFully(channel, header.getInt()).array(), StandardCharsets.UTF_8));
+                        byte[] body = "{\"evt\":\"READY\"}".getBytes(StandardCharsets.UTF_8);
+                        ByteBuffer out = ByteBuffer.allocate(8 + body.length).order(ByteOrder.LITTLE_ENDIAN);
+                        out.putInt(1).putInt(body.length).put(body).flip();
+                        while (out.hasRemaining()) channel.write(out);
+                    }
+                } catch (IOException e) {
+                    received.append(e);
+                }
+            });
+            thread.setDaemon(true);
+            thread.start();
+            context.runOnClient(client -> {
+                Config.INSTANCE.discordAppId = "123456789012345678";
+                Config.INSTANCE.discord = true;
+            });
+            for (int i = 0; i < 40 && thread.isAlive(); i++) {
+                context.waitTicks(10);
+                Thread.sleep(500);
+            }
+            context.runOnClient(client -> Config.INSTANCE.discord = false);
+            server.close();
+            Files.deleteIfExists(path);
+        } catch (IOException | InterruptedException e) {
+            throw new AssertionError(e);
+        }
+        if (!received.toString().contains("Ijdwth DLC Minecraft 1.21.11")) {
+            throw new AssertionError("Discord не получил статус: " + received);
+        }
+    }
+
+    private static ByteBuffer readFully(SocketChannel channel, int size) throws IOException {
+        ByteBuffer buffer = ByteBuffer.allocate(size).order(ByteOrder.LITTLE_ENDIAN);
+        while (buffer.hasRemaining()) {
+            if (channel.read(buffer) < 0) throw new IOException("закрыто");
+        }
+        return buffer.flip();
     }
 
     /** Клик по координатам интерфейса. */

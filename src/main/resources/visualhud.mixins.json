@@ -16,7 +16,8 @@
     "WeatherRenderingMixin",
     "WorldMixin",
     "ClientWorldMixin",
-    "PlayerEntityRendererMixin"
+    "PlayerEntityRendererMixin",
+    "ChunkAnimMixin"
   ],
   "injectors": {
     "defaultRequire": 1

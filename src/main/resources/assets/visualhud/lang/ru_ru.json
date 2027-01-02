@@ -1,1 +1,10 @@
-{ "key.visualhud.menu": "Меню Ijdwth", "key.visualhud.zoom": "Приближение Ijdwth" }
+{
+  "key.visualhud.menu": "Меню Ijdwth",
+  "key.visualhud.zoom": "Приближение Ijdwth",
+  "key.visualhud.inspect": "Осмотр ножа",
+  "key.visualhud.play": "Музыка: пауза / пуск",
+  "key.visualhud.next": "Музыка: следующий",
+  "key.visualhud.previous": "Музыка: предыдущий",
+  "key.visualhud.louder": "Музыка: громче",
+  "key.visualhud.quieter": "Музыка: тише"
+}

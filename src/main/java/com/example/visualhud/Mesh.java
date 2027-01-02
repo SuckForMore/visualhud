@@ -1,67 +1,177 @@
 package com.example.visualhud;
 
-import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.RenderLayers;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.Identifier;
 
-/** Цветные объёмные фигуры с обычным освещением игры. Координаты в пикселях модели (1/16 блока). */
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Объёмная геометрия с освещением игры: гладкие тела вращения, шары, трубки и плоские грани.
+ * Координаты в пикселях модели (1/16 блока). Собирается в один запрос отрисовки.
+ */
 public final class Mesh {
+    public static final int GLOW = 0xF000F0;
     private static final Identifier WHITE = Identifier.of("visualhud", "textures/white.png");
 
-    private Mesh() {}
+    private record Vertex(float x, float y, float z, float nx, float ny, float nz, int color) {}
 
-    private static RenderLayer layer() {
-        return RenderLayers.entityCutoutNoCull(WHITE);
-    }
+    private final List<Vertex> vertices = new ArrayList<>();
 
-    public static void box(OrderedRenderCommandQueue queue, MatrixStack matrices, int light, int overlay, int color,
-                           float x1, float y1, float z1, float x2, float y2, float z2) {
-        queue.submitCustom(matrices, layer(), (entry, vc) -> {
-            float[][] p = {{x1, y1}, {x2, y1}, {x2, y2}, {x1, y2}};
-            face(vc, entry, light, overlay, color, 0, 0, -1, v(p[0], z1), v(p[1], z1), v(p[2], z1), v(p[3], z1));
-            face(vc, entry, light, overlay, color, 0, 0, 1, v(p[0], z2), v(p[1], z2), v(p[2], z2), v(p[3], z2));
-            face(vc, entry, light, overlay, color, -1, 0, 0, v(p[0], z1), v(p[0], z2), v(p[3], z2), v(p[3], z1));
-            face(vc, entry, light, overlay, color, 1, 0, 0, v(p[1], z1), v(p[1], z2), v(p[2], z2), v(p[2], z1));
-            face(vc, entry, light, overlay, color, 0, -1, 0, v(p[0], z1), v(p[1], z1), v(p[1], z2), v(p[0], z2));
-            face(vc, entry, light, overlay, color, 0, 1, 0, v(p[3], z1), v(p[2], z1), v(p[2], z2), v(p[3], z2));
+    public void submit(OrderedRenderCommandQueue queue, MatrixStack matrices, int light, int overlay) {
+        if (vertices.isEmpty()) return;
+        List<Vertex> copy = List.copyOf(vertices);
+        vertices.clear();
+        queue.submitCustom(matrices, RenderLayers.entityCutoutNoCull(WHITE), (entry, vc) -> {
+            for (Vertex v : copy) emit(vc, entry, v, light, overlay);
         });
     }
 
-    /** Плоский четырёхугольник в плоскости XY с толщиной по Z: лезвия ножей. */
-    public static void slab(OrderedRenderCommandQueue queue, MatrixStack matrices, int light, int overlay, int color,
-                            float thickness, float[] q) {
-        queue.submitCustom(matrices, layer(), (entry, vc) -> {
-            float z1 = -thickness / 2, z2 = thickness / 2;
-            float[][] a = new float[4][], b = new float[4][];
-            for (int i = 0; i < 4; i++) {
-                a[i] = new float[]{q[i * 2], q[i * 2 + 1], z1};
-                b[i] = new float[]{q[i * 2], q[i * 2 + 1], z2};
-            }
-            face(vc, entry, light, overlay, color, 0, 0, -1, a[0], a[1], a[2], a[3]);
-            face(vc, entry, light, overlay, color, 0, 0, 1, b[0], b[1], b[2], b[3]);
-            for (int i = 0; i < 4; i++) {
-                int j = (i + 1) % 4;
-                face(vc, entry, light, overlay, color, 0, 1, 0, a[i], a[j], b[j], b[i]);
-            }
-        });
+    private static void emit(VertexConsumer vc, MatrixStack.Entry entry, Vertex v, int light, int overlay) {
+        vc.vertex(entry, v.x / 16f, v.y / 16f, v.z / 16f)
+                .color(0xFF000000 | v.color)
+                .texture(0.5f, 0.5f)
+                .overlay(overlay)
+                .light(light)
+                .normal(entry, v.nx, v.ny, v.nz);
     }
 
-    private static float[] v(float[] xy, float z) {
-        return new float[]{xy[0], xy[1], z};
+    private void vertex(float[] p, float[] n, int color) {
+        vertices.add(new Vertex(p[0], p[1], p[2], n[0], n[1], n[2], color));
     }
 
-    private static void face(VertexConsumer vc, MatrixStack.Entry entry, int light, int overlay, int color,
-                             float nx, float ny, float nz, float[]... points) {
-        for (float[] p : points) {
-            vc.vertex(entry, p[0] / 16f, p[1] / 16f, p[2] / 16f)
-                    .color(0xFF000000 | color)
-                    .texture(0.5f, 0.5f)
-                    .overlay(overlay)
-                    .light(light)
-                    .normal(entry, nx, ny, nz);
+    /** Плоская грань, нормаль считается сама. Для треугольника повтори последнюю точку. */
+    public void face(int color, float[] a, float[] b, float[] c, float[] d) {
+        face(a, b, c, d, color, color, color, color);
+    }
+
+    public void face(float[] a, float[] b, float[] c, float[] d, int ca, int cb, int cc, int cd) {
+        float ux = c[0] - a[0], uy = c[1] - a[1], uz = c[2] - a[2];
+        float vx = d[0] - b[0], vy = d[1] - b[1], vz = d[2] - b[2];
+        float[] n = normalize(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx);
+        vertex(a, n, ca);
+        vertex(b, n, cb);
+        vertex(c, n, cc);
+        vertex(d, n, cd);
+    }
+
+    private static float[] normalize(float x, float y, float z) {
+        float l = (float) Math.sqrt(x * x + y * y + z * z);
+        return l < 1e-5f ? new float[]{0, 1, 0} : new float[]{x / l, y / l, z / l};
+    }
+
+    public void box(int color, float x1, float y1, float z1, float x2, float y2, float z2) {
+        float[] a = {x1, y1, z1}, b = {x2, y1, z1}, c = {x2, y2, z1}, d = {x1, y2, z1};
+        float[] e = {x1, y1, z2}, f = {x2, y1, z2}, g = {x2, y2, z2}, h = {x1, y2, z2};
+        face(color, a, d, c, b);
+        face(color, e, f, g, h);
+        face(color, a, e, h, d);
+        face(color, b, c, g, f);
+        face(color, a, b, f, e);
+        face(color, d, h, g, c);
+    }
+
+    /** Эллипсоид с гладким освещением. */
+    public void ball(int color, float cx, float cy, float cz, float rx, float ry, float rz) {
+        int rings = 10, sides = 18;
+        for (int i = 0; i < rings; i++) {
+            double t0 = Math.PI * i / rings - Math.PI / 2, t1 = Math.PI * (i + 1) / rings - Math.PI / 2;
+            for (int j = 0; j < sides; j++) {
+                double p0 = Math.PI * 2 * j / sides, p1 = Math.PI * 2 * (j + 1) / sides;
+                double[][] angles = {{t0, p0}, {t0, p1}, {t1, p1}, {t1, p0}};
+                for (double[] a : angles) {
+                    float x = (float) (Math.cos(a[0]) * Math.cos(a[1]));
+                    float y = (float) Math.sin(a[0]);
+                    float z = (float) (Math.cos(a[0]) * Math.sin(a[1]));
+                    vertex(new float[]{cx + x * rx, cy + y * ry, cz + z * rz}, normalize(x / rx, y / ry, z / rz), color);
+                }
+            }
         }
+    }
+
+    /**
+     * Гладкая трубка по точкам пути. radii: толщина в каждой точке, colors: цвет каждого отрезка
+     * (берётся по кругу). squash сплющивает сечение по Z.
+     */
+    public void tube(float[][] path, float[] radii, float squash, int... colors) {
+        int sides = 14;
+        float[][][] rings = new float[path.length][sides][];
+        float[][][] normals = new float[path.length][sides][];
+        for (int i = 0; i < path.length; i++) {
+            float[] from = path[Math.max(0, i - 1)], to = path[Math.min(path.length - 1, i + 1)];
+            float[] dir = normalize(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
+            float[] helper = Math.abs(dir[2]) < 0.9f ? new float[]{0, 0, 1} : new float[]{1, 0, 0};
+            float[] u = normalize(dir[1] * helper[2] - dir[2] * helper[1], dir[2] * helper[0] - dir[0] * helper[2],
+                    dir[0] * helper[1] - dir[1] * helper[0]);
+            float[] v = {dir[1] * u[2] - dir[2] * u[1], dir[2] * u[0] - dir[0] * u[2], dir[0] * u[1] - dir[1] * u[0]};
+            for (int j = 0; j < sides; j++) {
+                double a = Math.PI * 2 * j / sides;
+                float c = (float) Math.cos(a), s = (float) Math.sin(a);
+                float nx = u[0] * c + v[0] * s, ny = u[1] * c + v[1] * s, nz = u[2] * c + v[2] * s;
+                rings[i][j] = new float[]{path[i][0] + nx * radii[i], path[i][1] + ny * radii[i],
+                        path[i][2] + nz * radii[i] * squash};
+                normals[i][j] = normalize(nx, ny, nz / Math.max(0.1f, squash));
+            }
+        }
+        for (int i = 0; i + 1 < path.length; i++) {
+            int color = colors[i % colors.length];
+            for (int j = 0; j < sides; j++) {
+                int k = (j + 1) % sides;
+                vertex(rings[i][j], normals[i][j], color);
+                vertex(rings[i][k], normals[i][k], color);
+                vertex(rings[i + 1][k], normals[i + 1][k], color);
+                vertex(rings[i + 1][j], normals[i + 1][j], color);
+            }
+        }
+    }
+
+    /** Кольцо в горизонтальной плоскости. */
+    public void torus(int color, float cx, float cy, float cz, float radius, float thickness) {
+        int n = 32;
+        float[][] path = new float[n + 2][];
+        float[] radii = new float[n + 2];
+        for (int i = 0; i < n + 2; i++) {
+            double a = Math.PI * 2 * i / n;
+            path[i] = new float[]{cx + (float) Math.cos(a) * radius, cy, cz + (float) Math.sin(a) * radius};
+            radii[i] = thickness;
+        }
+        tube(path, radii, 1f, color);
+    }
+
+    /** Тело вращения вокруг вертикали. profile: пары {радиус, y}, colors: цвет каждого пояса. */
+    public void lathe(float cx, float cz, float[][] profile, int... colors) {
+        int sides = 32;
+        for (int i = 0; i + 1 < profile.length; i++) {
+            float r0 = profile[i][0], y0 = profile[i][1], r1 = profile[i + 1][0], y1 = profile[i + 1][1];
+            float[] slope = normalize(Math.abs(y1 - y0), r1 - r0, 0);
+            if (y1 > y0) slope[1] = -slope[1];
+            int color = colors[i % colors.length];
+            for (int j = 0; j < sides; j++) {
+                double a = Math.PI * 2 * j / sides, b = Math.PI * 2 * (j + 1) / sides;
+                float ca = (float) Math.cos(a), sa = (float) Math.sin(a), cb = (float) Math.cos(b), sb = (float) Math.sin(b);
+                float[] na = {ca * slope[0], slope[1], sa * slope[0]}, nb = {cb * slope[0], slope[1], sb * slope[0]};
+                vertex(new float[]{cx + ca * r0, y0, cz + sa * r0}, na, color);
+                vertex(new float[]{cx + cb * r0, y0, cz + sb * r0}, nb, color);
+                vertex(new float[]{cx + cb * r1, y1, cz + sb * r1}, nb, color);
+                vertex(new float[]{cx + ca * r1, y1, cz + sa * r1}, na, color);
+            }
+        }
+    }
+
+    public static int shade(int rgb, float factor) {
+        int r = Math.min(255, (int) (((rgb >> 16) & 255) * factor));
+        int g = Math.min(255, (int) (((rgb >> 8) & 255) * factor));
+        int b = Math.min(255, (int) ((rgb & 255) * factor));
+        return (r << 16) | (g << 8) | b;
+    }
+
+    public static int mix(int a, int b, float t) {
+        int r = (int) (((a >> 16) & 255) * (1 - t) + ((b >> 16) & 255) * t);
+        int g = (int) (((a >> 8) & 255) * (1 - t) + ((b >> 8) & 255) * t);
+        int bl = (int) ((a & 255) * (1 - t) + (b & 255) * t);
+        return (r << 16) | (g << 8) | bl;
     }
 }

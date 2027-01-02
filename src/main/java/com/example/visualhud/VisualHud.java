@@ -2,6 +2,7 @@ package com.example.visualhud;
 
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
@@ -23,7 +24,8 @@ import org.lwjgl.glfw.GLFW;
 
 public class VisualHud implements ClientModInitializer {
     private static final int TARGET_KEEP_TICKS = 60;
-    public static KeyBinding menuKey, zoomKey;
+    public static KeyBinding menuKey, zoomKey, inspectKey;
+    private static KeyBinding playKey, nextKey, previousKey, louderKey, quieterKey;
 
     private int combo, comboTicks, comboTarget;
 
@@ -40,6 +42,15 @@ public class VisualHud implements ClientModInitializer {
         zoomKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.visualhud.zoom", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_C, KeyBinding.Category.MISC));
 
+        inspectKey = key("inspect", GLFW.GLFW_KEY_V);
+        playKey = key("play", GLFW.GLFW_KEY_UNKNOWN);
+        nextKey = key("next", GLFW.GLFW_KEY_UNKNOWN);
+        previousKey = key("previous", GLFW.GLFW_KEY_UNKNOWN);
+        louderKey = key("louder", GLFW.GLFW_KEY_UNKNOWN);
+        quieterKey = key("quieter", GLFW.GLFW_KEY_UNKNOWN);
+        ClientChunkEvents.CHUNK_UNLOAD.register((world, chunk) -> ChunkAnim.forget(chunk.getPos().x, chunk.getPos().z));
+        Social.start();
+
         AttackEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
             if (world.isClient() && entity instanceof LivingEntity victim && wanted(victim) && !player.isSpectator()) {
                 setTarget(victim);
@@ -55,6 +66,11 @@ public class VisualHud implements ClientModInitializer {
             if (renderer instanceof PlayerEntityRenderer<?> playerRenderer) helper.register(new ModelFeature(playerRenderer));
         });
         HudElementRegistry.addLast(Identifier.of("visualhud", "hud"), this::render);
+    }
+
+    private static KeyBinding key(String name, int code) {
+        return KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                "key.visualhud." + name, InputUtil.Type.KEYSYM, code, KeyBinding.Category.MISC));
     }
 
     private static boolean wanted(LivingEntity e) {
@@ -74,11 +90,18 @@ public class VisualHud implements ClientModInitializer {
             target = null;
             Fx.HITS.clear();
             Scenery.clear();
+            ChunkAnim.clear();
             return;
         }
         pearl(client);
         while (zoomKey.wasPressed()) Zoom.press();
         Binds.tick(client);
+        while (inspectKey.wasPressed()) Knife.inspect();
+        while (playKey.wasPressed()) Social.media(Media.PLAY);
+        while (nextKey.wasPressed()) Social.media(Media.NEXT);
+        while (previousKey.wasPressed()) Social.media(Media.PREVIOUS);
+        while (louderKey.wasPressed()) Social.volume(0.1f);
+        while (quieterKey.wasPressed()) Social.volume(-0.1f);
         if (client.isPaused()) return;
         Scenery.tick(client);
         if (Config.INSTANCE.customTime && client.world.getLevelProperties() instanceof ClientWorld.Properties properties) {

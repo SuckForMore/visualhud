@@ -1,6 +1,7 @@
 package com.example.visualhud.mixin;
 
 import com.example.visualhud.Config;
+import com.example.visualhud.Fog;
 import net.minecraft.client.render.fog.FogRenderer;
 import org.joml.Vector4f;
 import org.spongepowered.asm.mixin.Mixin;
@@ -13,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.nio.ByteBuffer;
 
-/** Свой туман. Только гуще и ближе обычного, убрать туман игры нельзя. */
+/** Свой туман: цвет, плотность, начало и дальность. */
 @Mixin(FogRenderer.class)
 public class FogRendererMixin {
     @Unique
@@ -33,28 +34,38 @@ public class FogRendererMixin {
         visualhud$world = false;
     }
 
+    @Unique
+    private boolean visualhud$custom() {
+        return visualhud$world && Fog.active();
+    }
+
     @Inject(method = WRITE, at = @At("HEAD"))
     private void visualhud$color(ByteBuffer buffer, int position, Vector4f color, float a, float b, float c, float d,
                                  float e, float f, CallbackInfo ci) {
-        Config config = Config.INSTANCE;
-        if (!visualhud$world || !config.fog) return;
-        int rgb = config.fogColor;
-        color.set(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f, color.w);
+        if (!visualhud$custom()) return;
+        int rgb = Fog.color();
+        color.set(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f, Fog.density(color.w));
     }
 
-    // порядок: начало и конец тумана окружения, начало и конец дальности прорисовки, конец неба, конец облаков
+    // порядок: начало и конец тумана окружения, начало и конец дальности прорисовки, конец неба, конец облаков.
+    // Начало задаём сами: при дожде игра уводит его в минус, и тогда весь экран заливало одним цветом.
     @ModifyVariable(method = WRITE, at = @At("HEAD"), argsOnly = true, ordinal = 0)
     private float visualhud$start(float value) {
-        return visualhud$world && Config.INSTANCE.fog ? Math.min(value, Config.INSTANCE.fogDistance * 0.2f) : value;
+        return visualhud$custom() ? Fog.start() : value;
     }
 
     @ModifyVariable(method = WRITE, at = @At("HEAD"), argsOnly = true, ordinal = 1)
     private float visualhud$finish(float value) {
-        return visualhud$world && Config.INSTANCE.fog ? Math.min(value, Config.INSTANCE.fogDistance) : value;
+        return visualhud$custom() ? Fog.end(value) : value;
     }
 
     @ModifyVariable(method = WRITE, at = @At("HEAD"), argsOnly = true, ordinal = 4)
     private float visualhud$sky(float value) {
-        return visualhud$world && Config.INSTANCE.fog ? Math.min(value, Config.INSTANCE.fogDistance * 1.5f) : value;
+        return visualhud$custom() && Config.INSTANCE.fogSky ? Math.min(value, Config.INSTANCE.fogDistance * 1.5f) : value;
+    }
+
+    @ModifyVariable(method = WRITE, at = @At("HEAD"), argsOnly = true, ordinal = 5)
+    private float visualhud$clouds(float value) {
+        return visualhud$custom() && Config.INSTANCE.fogSky ? Math.min(value, Config.INSTANCE.fogDistance * 3f) : value;
     }
 }

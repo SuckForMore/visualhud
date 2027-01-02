@@ -33,9 +33,9 @@ public final class Hud {
     private static final EquipmentSlot[] SLOTS = {
             EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
 
-    public static final int TARGET = 0, ARMOR = 1, EFFECTS = 2, MARK = 3, KEYS = 4, INFO = 5, COUNT = 6;
+    public static final int TARGET = 0, ARMOR = 1, EFFECTS = 2, MARK = 3, KEYS = 4, INFO = 5, COUNT = 6, MUSIC = 7;
     /** x, y, ширина, высота каждого элемента на экране: для перетаскивания в меню. */
-    public static final int[][] BOUNDS = new int[7][4];
+    public static final int[][] BOUNDS = new int[8][4];
 
     private Hud() {}
 
@@ -49,6 +49,29 @@ public final class Hud {
         if (c.keystrokes && (c.wasd || c.cps)) keys(ctx, client);
         if (c.infoHud) info(ctx, client);
         if (c.counters) counters(ctx, client, preview);
+        if (c.musicHud) music(ctx, preview);
+    }
+
+    private static void music(DrawContext ctx, boolean preview) {
+        Config c = Config.INSTANCE;
+        String track = Social.track;
+        if (track.isEmpty() && !preview) return;
+        if (track.isEmpty()) track = "музыка не играет";
+        var font = MinecraftClient.getInstance().textRenderer;
+        track = font.trimToWidth(track, 180);
+        int w = width(track) + 26;
+        begin(ctx, MUSIC, c.musicX < 0 ? (ctx.getScaledWindowWidth() - Math.round(w * c.musicScale)) / 2 : c.musicX,
+                c.musicY < 0 ? 4 : c.musicY, w, 18, c.musicScale);
+        panel(ctx, 0, 0, w, 18);
+        ctx.fill(0, 0, 2, 18, accent());
+        // живой эквалайзер
+        double time = System.currentTimeMillis() / 140.0;
+        for (int i = 0; i < 3; i++) {
+            int bar = 3 + (int) (Math.abs(Math.sin(time * (0.7 + i * 0.23) + i * 2)) * 8);
+            ctx.fill(7 + i * 4, 14 - bar, 10 + i * 4, 14, accent());
+        }
+        str(ctx, track, 22, 5, 0xFFFFFFFF);
+        end(ctx);
     }
 
     /** Запоминает границы и сдвигает матрицу в левый верхний угол элемента с его масштабом. */

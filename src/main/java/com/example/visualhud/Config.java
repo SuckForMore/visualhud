@@ -57,6 +57,29 @@ public class Config {
     public int jumpStyle = 0, jumpColor = 0xB04CFF, trailStyle = 0, trailColor = 0x35E0FF, tracerColor = 0xFFD040;
     public int hat = 0, hatColor = 0xE0283C, myModel = 0, otherModel = 0, knifeType = 0, knifeColor = 0xB8BEC8;
     public float trailSeconds = 1.5f;
+    public int jumpMode = 0, knifeFinish = 0, knifeColor2 = 0x7040FF;
+    public float jumpSeconds = 1.1f, jumpRadius = 1.4f;
+
+    // туман
+    public int fogColorMode = 0, fogColor2 = 0x35E0FF;
+    public float fogDensity = 0.85f, fogStart = 0.2f, fogSpeed = 1f;
+    public boolean fogSky = true;
+
+    // куски мира
+    public boolean chunkAnim = false;
+    public int chunkMode = 0;
+    public float chunkSeconds = 0.8f, chunkDepth = 24f;
+
+    // окно меню
+    public boolean menuFloat = true;
+    public int menuDX = 0, menuDY = 0;
+    public float menuHeight = 220f;
+
+    // музыка и Discord
+    public boolean musicHud = false, discord = false, discordMusic = true;
+    public String discordAppId = "", discordText = "Ijdwth DLC Minecraft 1.21.11";
+    public int musicX = -1, musicY = -1;
+    public float musicScale = 1f;
     public java.util.List<Binds.Bind> binds = new java.util.ArrayList<>();
 
     /** Часы на обычных часах -> время суток в игре (0 тиков = 6 утра). */
@@ -112,5 +135,7 @@ public class Config {
         targetScale = armorScale = effectsScale = watermarkScale = 1f;
         keysX = keysY = infoX = infoY = countX = countY = -1;
         keysScale = infoScale = countScale = 1f;
+        musicX = musicY = -1;
+        musicScale = 1f;
     }
 }

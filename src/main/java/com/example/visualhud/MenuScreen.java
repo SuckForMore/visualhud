@@ -8,6 +8,7 @@ import net.minecraft.client.input.CharInput;
 import net.minecraft.client.input.KeyInput;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
+import net.minecraft.util.Util;
 import net.minecraft.text.Text;
 import org.lwjgl.glfw.GLFW;
 
@@ -53,7 +54,7 @@ public class MenuScreen extends Screen {
     private Item dropdown;
     private int dragHud = -1, grabX, grabY;
     private Item dragSlider, editing, picking;
-    private boolean dragWheel, dragValue, binding;
+    private boolean dragWheel, dragValue, binding, dragMenu;
     private double lastClickY;
     private int guideX = -1, guideY = -1;
     private float hue, sat, val;
@@ -195,14 +196,20 @@ public class MenuScreen extends Screen {
                 cycle("Моя модель", Models.NAMES, () -> c.myModel, v -> c.myModel = v);
                 cycle("Другие игроки", Models.NAMES, () -> c.otherModel, v -> c.otherModel = v);
                 header("Шляпы");
-                cycle("Шляпа", Scenery.HATS, () -> c.hat, v -> c.hat = v);
+                cycle("Шляпа", Hats.NAMES, () -> c.hat, v -> c.hat = v);
                 color("Цвет шляпы", () -> c.hatColor, v -> c.hatColor = v);
                 toggle("И на других", () -> c.hatOthers, () -> c.hatOthers = !c.hatOthers);
                 header("Нож в руке");
                 toggle("Нож", () -> c.knife, () -> c.knife = !c.knife);
                 toggle("Только с оружием", () -> c.knifeWeaponOnly, () -> c.knifeWeaponOnly = !c.knifeWeaponOnly);
                 cycle("Модель ножа", Knife.NAMES, () -> c.knifeType, v -> c.knifeType = v);
+                cycle("Окраска", Knife.FINISHES, () -> c.knifeFinish, v -> c.knifeFinish = v);
                 color("Цвет лезвия", () -> c.knifeColor, v -> c.knifeColor = v);
+                color("Второй цвет", () -> c.knifeColor2, v -> c.knifeColor2 = v);
+                button("Прокрутить (клавиша V)", () -> "Крутить", () -> {
+                    Knife.inspect();
+                    close();
+                });
                 header("Положение рук");
                 toggle("Своё положение", () -> c.hands, () -> c.hands = !c.hands);
                 slider("Руки в стороны", -1f, 1f, 0.05f, () -> c.handSide, v -> c.handSide = v);
@@ -215,7 +222,10 @@ public class MenuScreen extends Screen {
                 header("Jump circle");
                 toggle("Круг от прыжка", () -> c.jumpCircle, () -> c.jumpCircle = !c.jumpCircle);
                 cycle("Вариант", Scenery.CIRCLES, () -> c.jumpStyle, v -> c.jumpStyle = v);
+                cycle("Движение", Scenery.JUMP_MODES, () -> c.jumpMode, v -> c.jumpMode = v);
                 color("Цвет круга", () -> c.jumpColor, v -> c.jumpColor = v);
+                slider("Радиус", 0.5f, 3f, 0.1f, () -> c.jumpRadius, v -> c.jumpRadius = v);
+                slider("Длится, сек", 0.4f, 3f, 0.1f, () -> c.jumpSeconds, v -> c.jumpSeconds = v);
                 header("Trails");
                 toggle("След за мной", () -> c.trail, () -> c.trail = !c.trail);
                 cycle("Тип следа", Scenery.TRAILS, () -> c.trailStyle, v -> c.trailStyle = v);
@@ -232,8 +242,19 @@ public class MenuScreen extends Screen {
                 cycle("Погода", WEATHER, () -> c.weather, v -> c.weather = v);
                 header("Туман");
                 toggle("Свой туман", () -> c.fog, () -> c.fog = !c.fog);
+                cycle("Окраска тумана", Fog.COLOR_MODES, () -> c.fogColorMode, v -> c.fogColorMode = v);
                 color("Цвет тумана", () -> c.fogColor, v -> c.fogColor = v);
-                slider("Дальность", 8f, 192f, 4f, () -> c.fogDistance, v -> c.fogDistance = v);
+                color("Второй цвет тумана", () -> c.fogColor2, v -> c.fogColor2 = v);
+                slider("Скорость перелива", 0.2f, 5f, 0.1f, () -> c.fogSpeed, v -> c.fogSpeed = v);
+                slider("Плотность", 0.1f, 1f, 0.05f, () -> c.fogDensity, v -> c.fogDensity = v);
+                slider("Начало (доля)", 0f, 0.9f, 0.05f, () -> c.fogStart, v -> c.fogStart = v);
+                slider("Дальность", 8f, 256f, 4f, () -> c.fogDistance, v -> c.fogDistance = v);
+                toggle("Красить небо", () -> c.fogSky, () -> c.fogSky = !c.fogSky);
+                header("Появление чанков");
+                toggle("ChunkAnimator", () -> c.chunkAnim, () -> c.chunkAnim = !c.chunkAnim);
+                cycle("Откуда", ChunkAnim.MODES, () -> c.chunkMode, v -> c.chunkMode = v);
+                slider("Анимация, сек", 0.2f, 3f, 0.1f, () -> c.chunkSeconds, v -> c.chunkSeconds = v);
+                slider("Смещение, блоки", 4f, 64f, 4f, () -> c.chunkDepth, v -> c.chunkDepth = v);
                 header("Частицы с неба");
                 toggle("Падающие частицы", () -> c.skyParticles, () -> c.skyParticles = !c.skyParticles);
                 cycle("Форма частиц", Scenery.SKY, () -> c.skyShape, v -> c.skyShape = v);
@@ -247,6 +268,22 @@ public class MenuScreen extends Screen {
             case 5 -> {
                 header("Команды");
                 button("Бинды команд", () -> "Открыть", () -> client.setScreen(new BindsScreen(this)));
+                header("Музыка (Spotify, BetterSoundCloud)");
+                toggle("Трек на экране", () -> c.musicHud, () -> c.musicHud = !c.musicHud);
+                slider("Размер плашки", 0.5f, 2.5f, 0.05f, () -> c.musicScale, v -> c.musicScale = v);
+                button("Пауза / пуск", () -> "⏯", () -> Social.media(Media.PLAY));
+                button("Следующий трек", () -> "⏭", () -> Social.media(Media.NEXT));
+                button("Предыдущий трек", () -> "⏮", () -> Social.media(Media.PREVIOUS));
+                button("Громче", () -> "+10%", () -> Social.volume(0.1f));
+                button("Тише", () -> "-10%", () -> Social.volume(-0.1f));
+                header("Discord RPC");
+                toggle("Статус в Discord", () -> c.discord, () -> c.discord = !c.discord);
+                text("Application ID", () -> c.discordAppId, v -> c.discordAppId = v.replaceAll("[^0-9]", ""));
+                button("Создать ID", () -> "Открыть сайт", () -> Util.getOperatingSystem()
+                        .open("https://discord.com/developers/applications"));
+                text("Текст статуса", () -> c.discordText, v -> c.discordText = v);
+                toggle("Писать трек", () -> c.discordMusic, () -> c.discordMusic = !c.discordMusic);
+                button("Состояние", () -> Social.discordStatus, () -> { });
                 header("Приближение (клавиша C)");
                 toggle("Зум", () -> c.zoom, () -> c.zoom = !c.zoom);
                 cycle("Режим", Zoom.MODES, () -> c.zoomMode, v -> {
@@ -280,6 +317,9 @@ public class MenuScreen extends Screen {
                 header("Меню");
                 cycle("Стиль меню", Theme.names(), () -> c.menuTheme, v -> c.menuTheme = v);
                 cycle("Расположение", MENU_STYLES, () -> c.menuStyle, v -> c.menuStyle = v);
+                toggle("Плавающее окно", () -> c.menuFloat, () -> c.menuFloat = !c.menuFloat);
+                slider("Высота окна", 140f, 320f, 10f, () -> c.menuHeight, v -> c.menuHeight = v);
+                button("Окно на место", () -> "Сброс", () -> c.menuDX = c.menuDY = 0);
                 color("Цвет темы", () -> c.accent, v -> c.accent = v);
                 button("Клавиша меню", () -> binding ? "Нажми клавишу..."
                         : VisualHud.menuKey.getBoundKeyLocalizedText().getString(), () -> binding = true);
@@ -316,12 +356,19 @@ public class MenuScreen extends Screen {
 
     /** x, y, w, h всего окна меню. */
     private int[] window() {
-        int h = Math.min(height - 16, 220);
-        return switch (style()) {
+        Config c = Config.INSTANCE;
+        int h = Math.min(height - 16, Math.round(c.menuHeight));
+        int[] r = switch (style()) {
             case 0 -> new int[]{(width - 310 - artWidth()) / 2, (height - h) / 2, 310, h};
             case 1 -> new int[]{(width - 290 - artWidth()) / 2, (height - h) / 2, 290, h};
-            default -> new int[]{width - 216, 0, 216, height};
+            default -> new int[]{width - 216, 0, 216, c.menuFloat ? Math.min(height, Math.round(c.menuHeight)) : height};
         };
+        if (c.menuFloat) {
+            // можно увести почти за край, но заголовок всегда остаётся на экране
+            r[0] = Math.max(60 - r[2], Math.min(r[0] + c.menuDX, width - 60));
+            r[1] = Math.max(0, Math.min(r[1] + c.menuDY, height - 20));
+        }
+        return r;
     }
 
     /** x, y, w, h списка настроек. */
@@ -351,6 +398,11 @@ public class MenuScreen extends Screen {
             if (all.get(i).label.equals(label)) return new int[]{l[0] + l[2] - 60, l[1] - scroll + i * ROW + ROW / 2};
         }
         return null;
+    }
+
+    public int[] titlePoint() {
+        int[] w = window();
+        return new int[]{w[0] + w[2] / 2, w[1] + 8};
     }
 
     public int[] pickerCenter() {
@@ -434,7 +486,7 @@ public class MenuScreen extends Screen {
         int h = Math.min(size * art.height() / art.width(), height - 4);
         int artW = h * art.width() / art.height();
         int x = style() == 2 ? w[0] - artW - 2 : w[0] + w[2];
-        int y = style() == 2 ? height - h - 2 : Math.min(height - h - 2, w[1] + w[3] - h);
+        int y = style() == 2 ? w[1] + w[3] - h - 2 : Math.min(height - h - 2, w[1] + w[3] - h);
         ctx.drawTexture(RenderPipelines.GUI_TEXTURED, art.id(), x, y, 0, 0, artW, h,
                 art.width(), art.height(), art.width(), art.height());
     }
@@ -497,6 +549,8 @@ public class MenuScreen extends Screen {
             case TEXT -> {
                 String s = item.getS.get();
                 if (editing != null && editing.label.equals(item.label)) s += "_";
+                int room = w - textRenderer.getWidth(item.label) - 16;
+                while (textRenderer.getWidth(s) > room && !s.isEmpty()) s = s.substring(1);
                 ctx.drawTextWithShadow(textRenderer, s, right - textRenderer.getWidth(s), y + 5, accent);
             }
             default -> {
@@ -598,7 +652,14 @@ public class MenuScreen extends Screen {
             Config.save();
             return true;
         }
-        if (inside(mx, my, window())) return true;
+        int[] w = window();
+        if (Config.INSTANCE.menuFloat && inside(mx, my, new int[]{w[0], w[1], w[2], 19})) {
+            dragMenu = true;
+            grabX = (int) mx - w[0];
+            grabY = (int) my - w[1];
+            return true;
+        }
+        if (inside(mx, my, w)) return true;
 
         for (int i = 0; i < Hud.BOUNDS.length; i++) {
             int[] b = Hud.BOUNDS[i];
@@ -667,6 +728,14 @@ public class MenuScreen extends Screen {
             slide(click.x());
             return true;
         }
+        if (dragMenu) {
+            Config c = Config.INSTANCE;
+            int[] w = window();
+            // смещение копится от положения по умолчанию
+            c.menuDX += (int) click.x() - grabX - w[0];
+            c.menuDY += (int) click.y() - grabY - w[1];
+            return true;
+        }
         if (dragHud >= 0) {
             Config c = Config.INSTANCE;
             int w = Hud.BOUNDS[dragHud][2], h = Hud.BOUNDS[dragHud][3];
@@ -688,6 +757,7 @@ public class MenuScreen extends Screen {
                 case Hud.KEYS -> { c.keysX = x; c.keysY = y; }
                 case Hud.INFO -> { c.infoX = x; c.infoY = y; }
                 case Hud.COUNT -> { c.countX = x; c.countY = y; }
+                case Hud.MUSIC -> { c.musicX = x; c.musicY = y; }
                 default -> { c.wmX = x; c.wmY = y; }
             }
             return true;
@@ -726,6 +796,7 @@ public class MenuScreen extends Screen {
     public boolean mouseReleased(Click click) {
         guideX = guideY = -1;
         dragHud = -1;
+        dragMenu = false;
         dragSlider = null;
         dragWheel = dragValue = false;
         Config.save();
@@ -749,6 +820,10 @@ public class MenuScreen extends Screen {
         if (editing != null) {
             String s = editing.getS.get();
             if (input.key() == GLFW.GLFW_KEY_BACKSPACE && !s.isEmpty()) editing.setS.accept(s.substring(0, s.length() - 1));
+            if (input.isPaste()) {
+                String pasted = s + client.keyboard.getClipboard().replace("\n", " ").strip();
+                editing.setS.accept(pasted.substring(0, Math.min(40, pasted.length())));
+            }
             if (input.key() == GLFW.GLFW_KEY_ENTER || input.key() == GLFW.GLFW_KEY_ESCAPE) {
                 editing = null;
                 client.inGameHud.getChatHud().reset();
@@ -767,7 +842,7 @@ public class MenuScreen extends Screen {
     public boolean charTyped(CharInput input) {
         if (editing == null || !input.isValidChar()) return false;
         String s = editing.getS.get();
-        if (s.length() < 16) editing.setS.accept(s + input.asString());
+        if (s.length() < 40) editing.setS.accept(s + input.asString());
         return true;
     }
 

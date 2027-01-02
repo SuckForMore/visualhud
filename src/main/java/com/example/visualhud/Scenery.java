@@ -2,7 +2,6 @@ package com.example.visualhud;
 
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.DrawStyle;
-import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.projectile.PersistentProjectileEntity;
 import net.minecraft.entity.projectile.thrown.EnderPearlEntity;
@@ -16,12 +15,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 
-/** Падающие частицы, круги от прыжка, следы, трейсеры и шляпы. */
+/** Падающие частицы, круги от прыжка, следы и трейсеры. */
 public final class Scenery {
     public static final String[] SKY = {"Квадратики", "Сердца", "Криты", "Сферы", "Снежинки"};
     public static final String[] CIRCLES = {"Кольцо", "Двойное", "Диск", "Звезда", "Волны"};
     public static final String[] TRAILS = {"Линия", "Лента", "Точки", "Следы"};
-    public static final String[] HATS = {"Нет", "Китайская", "Корона", "Нимб", "Цилиндр", "Рога", "Колпак"};
+    public static final String[] JUMP_MODES = {"Расходится", "Реверс", "Туда-обратно"};
 
     private static final class Drop {
         Vec3d pos;
@@ -64,7 +63,7 @@ public final class Scenery {
             JUMPS.add(new Mark(pos.add(0, 0.05, 0), now, p.getYaw()));
         }
         wasOnGround = p.isOnGround();
-        JUMPS.removeIf(m -> now - m.tick > 24);
+        JUMPS.removeIf(m -> now - m.tick > c.jumpSeconds * 20 + 1);
 
         if (c.trail) {
             int style = Math.floorMod(c.trailStyle, TRAILS.length);
@@ -153,38 +152,7 @@ public final class Scenery {
         Config c = Config.INSTANCE;
         drawSky(client, c, progress);
 
-        for (Mark jump : JUMPS) {
-            double t = Math.min(1, (now - jump.tick + progress) / 20.0);
-            double r = 0.3 + 1.2 * (1 - (1 - t) * (1 - t));
-            int color = argb(c.jumpColor, 1 - t);
-            switch (Math.floorMod(c.jumpStyle, CIRCLES.length)) {
-                case 1 -> {
-                    ring(jump.pos, r, color, 4, 40, 0);
-                    ring(jump.pos, r * 0.65, color, 2, 40, 0);
-                }
-                case 2 -> {
-                    for (int i = 0; i < 32; i++) {
-                        double a = i * Math.PI / 16, b = (i + 1) * Math.PI / 16;
-                        quad(polar(jump.pos, r * 0.55, a, 0), polar(jump.pos, r, a, 0),
-                                polar(jump.pos, r, b, 0), polar(jump.pos, r * 0.55, b, 0), argb(c.jumpColor, (1 - t) * 0.6));
-                    }
-                    ring(jump.pos, r, color, 3, 32, 0);
-                }
-                case 3 -> {
-                    for (int i = 0; i < 10; i++) {
-                        double a = t * 2 + i * Math.PI / 5, b = t * 2 + (i + 1) * Math.PI / 5;
-                        GizmoDrawing.line(polar(jump.pos, i % 2 == 0 ? r : r * 0.45, a, 0),
-                                polar(jump.pos, i % 2 == 0 ? r * 0.45 : r, b, 0), color, 4);
-                    }
-                }
-                case 4 -> {
-                    for (int i = 0; i < 3; i++) {
-                        ring(jump.pos.add(0, i * 0.12 * (1 - t), 0), r * (1 - i * 0.22), color, 3, 40, 0);
-                    }
-                }
-                default -> ring(jump.pos, r, color, 4, 40, 0);
-            }
-        }
+        for (Mark jump : JUMPS) drawCircle(jump, progress, c);
 
         drawTrail(client, c, progress);
 
@@ -194,13 +162,68 @@ public final class Scenery {
                 GizmoDrawing.line(path.get(i - 1).pos, path.get(i).pos, argb(c.tracerColor, 1 - age / 40), 3);
             }
         }
+    }
 
-        if (Math.floorMod(c.hat, HATS.length) != 0) {
-            for (PlayerEntity player : client.world.getPlayers()) {
-                boolean self = player == client.player;
-                if (self && client.options.getPerspective().isFirstPerson()) continue;
-                if (!self && !c.hatOthers) continue;
-                if (!player.isInvisible()) hat(player, progress, c);
+    private static double smooth(double t) {
+        t = Math.max(0, Math.min(1, t));
+        return t * t * (3 - 2 * t);
+    }
+
+    /** Мягкое свечение: тонкие полосы с убывающей прозрачностью по обе стороны от радиуса. */
+    private static void glow(Vec3d center, double r, double width, int rgb, double alpha) {
+        int bands = 5, sides = 64;
+        for (int band = 0; band < bands; band++) {
+            double in = r - width * (band + 1) / bands, out = r - width * band / bands;
+            double strength = alpha * 0.55 * Math.pow(1 - (double) band / bands, 2);
+            if (out <= 0) break;
+            for (int i = 0; i < sides; i++) {
+                double a = i * Math.PI * 2 / sides, b = (i + 1) * Math.PI * 2 / sides;
+                quad(polar(center, Math.max(0, in), a, 0), polar(center, out, a, 0),
+                        polar(center, out, b, 0), polar(center, Math.max(0, in), b, 0), argb(rgb, strength));
+            }
+        }
+    }
+
+    private static void drawCircle(Mark jump, float progress, Config c) {
+        double t = Math.min(1, Math.max(0, (now - jump.tick + progress) / (c.jumpSeconds * 20)));
+        double size = switch (Math.floorMod(c.jumpMode, JUMP_MODES.length)) {
+            case 1 -> 1 - smooth(t);                      // реверс: сжимается к ногам
+            case 2 -> Math.sin(Math.PI * t);              // туда и обратно
+            default -> 1 - Math.pow(1 - t, 3);            // расходится с замедлением
+        };
+        double r = 0.15 + c.jumpRadius * size;
+        double alpha = smooth(t / 0.12) * smooth((1 - t) / 0.45);
+        if (alpha <= 0.004) return;
+        int color = argb(c.jumpColor, alpha);
+        double spin = t * 1.6 * (c.jumpMode == 1 ? -1 : 1);
+        switch (Math.floorMod(c.jumpStyle, CIRCLES.length)) {
+            case 1 -> {
+                glow(jump.pos, r, 0.25, c.jumpColor, alpha);
+                ring(jump.pos, r, color, 4, 64, 0);
+                ring(jump.pos, r * 0.65, color, 2, 64, 0);
+            }
+            case 2 -> {
+                glow(jump.pos, r, r * 0.95, c.jumpColor, alpha);
+                ring(jump.pos, r, color, 3, 64, 0);
+            }
+            case 3 -> {
+                glow(jump.pos, r, 0.3, c.jumpColor, alpha * 0.6);
+                for (int i = 0; i < 10; i++) {
+                    double a = spin + i * Math.PI / 5, b = spin + (i + 1) * Math.PI / 5;
+                    GizmoDrawing.line(polar(jump.pos, i % 2 == 0 ? r : r * 0.45, a, 0),
+                            polar(jump.pos, i % 2 == 0 ? r * 0.45 : r, b, 0), color, 4);
+                }
+            }
+            case 4 -> {
+                for (int i = 0; i < 3; i++) {
+                    Vec3d at = jump.pos.add(0, i * 0.14 * Math.sin(Math.PI * t), 0);
+                    glow(at, r * (1 - i * 0.22), 0.16, c.jumpColor, alpha * (1 - i * 0.25));
+                    ring(at, r * (1 - i * 0.22), color, 2.5f, 64, 0);
+                }
+            }
+            default -> {
+                glow(jump.pos, r, 0.4, c.jumpColor, alpha);
+                ring(jump.pos, r, color, 4, 64, 0);
             }
         }
     }
@@ -294,66 +317,5 @@ public final class Scenery {
     private static void foot(Vec3d pos, Vec3d f, Vec3d r, double from, double to, double half, int color) {
         quad(pos.add(f.multiply(from)).add(r.multiply(half)), pos.add(f.multiply(to)).add(r.multiply(half)),
                 pos.add(f.multiply(to)).subtract(r.multiply(half)), pos.add(f.multiply(from)).subtract(r.multiply(half)), color);
-    }
-
-    private static void hat(LivingEntity e, float progress, Config c) {
-        Vec3d top = e.getLerpedPos(progress).add(0, e.getStandingEyeHeight() + 0.27, 0);
-        int solid = argb(c.hatColor, 1), soft = argb(c.hatColor, 0.75);
-        int n = 24;
-        double step = Math.PI * 2 / n;
-        switch (Math.floorMod(c.hat, HATS.length)) {
-            case 1 -> {
-                Vec3d tip = top.add(0, 0.3, 0);
-                for (int i = 0; i < n; i++) {
-                    Vec3d a = polar(top, 0.55, i * step, -0.02), b = polar(top, 0.55, (i + 1) * step, -0.02);
-                    quad(a, b, tip, tip, argb(c.hatColor, i % 2 == 0 ? 0.75 : 0.6));
-                    GizmoDrawing.line(a, b, solid, 3);
-                }
-            }
-            case 2 -> {
-                for (int i = 0; i < n; i++) {
-                    Vec3d a = polar(top, 0.29, i * step, 0), b = polar(top, 0.29, (i + 1) * step, 0);
-                    quad(a, b, b.add(0, 0.1, 0), a.add(0, 0.1, 0), solid);
-                    if (i % 4 == 0) {
-                        Vec3d d = polar(top, 0.29, (i + 2) * step, 0.24);
-                        quad(a.add(0, 0.1, 0), polar(top, 0.29, (i + 4) * step, 0.1), d, d, solid);
-                    }
-                }
-            }
-            case 3 -> {
-                Vec3d halo = top.add(0, 0.28 + Math.sin((now + progress) * 0.12) * 0.03, 0);
-                ring(halo, 0.3, argb(c.hatColor, 0.35), 12, 32, 0);
-                ring(halo, 0.3, solid, 5, 32, 0);
-            }
-            case 4 -> {
-                for (int i = 0; i < n; i++) {
-                    Vec3d a = polar(top, 0.25, i * step, 0.02), b = polar(top, 0.25, (i + 1) * step, 0.02);
-                    quad(a, b, b.add(0, 0.42, 0), a.add(0, 0.42, 0), 0xFF18181C);
-                    quad(a.add(0, 0.05, 0), b.add(0, 0.05, 0), b.add(0, 0.13, 0), a.add(0, 0.13, 0), solid);
-                    quad(top.add(0, 0.44, 0), a.add(0, 0.42, 0), b.add(0, 0.42, 0), top.add(0, 0.44, 0), 0xFF222228);
-                    quad(a, polar(top, 0.42, i * step, 0.02), polar(top, 0.42, (i + 1) * step, 0.02), b, 0xFF18181C);
-                }
-            }
-            case 5 -> {
-                double yaw = Math.toRadians(e.getHeadYaw());
-                Vec3d right = new Vec3d(Math.cos(yaw), 0, Math.sin(yaw));
-                for (int s = -1; s <= 1; s += 2) {
-                    Vec3d base = top.add(right.multiply(s * 0.18));
-                    Vec3d mid = base.add(right.multiply(s * 0.16)).add(0, 0.14, 0);
-                    Vec3d tip = mid.add(right.multiply(s * 0.02)).add(0, 0.2, 0);
-                    GizmoDrawing.line(base, mid, solid, 12);
-                    GizmoDrawing.line(mid, tip, solid, 6);
-                }
-            }
-            default -> {
-                Vec3d tip = top.add(0.12, 0.55, 0);
-                for (int i = 0; i < n; i++) {
-                    Vec3d a = polar(top, 0.29, i * step, 0), b = polar(top, 0.29, (i + 1) * step, 0);
-                    quad(a, b, tip, tip, soft);
-                    quad(a.add(0, -0.04, 0), b.add(0, -0.04, 0), b.add(0, 0.07, 0), a.add(0, 0.07, 0), 0xFFF4F4F4);
-                }
-                GizmoDrawing.point(tip, 0xFFF4F4F4, 14);
-            }
-        }
     }
 }

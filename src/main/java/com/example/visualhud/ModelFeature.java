@@ -16,5 +16,6 @@ public class ModelFeature extends FeatureRenderer<PlayerEntityRenderState, Playe
     public void render(MatrixStack matrices, OrderedRenderCommandQueue queue, int light,
                        PlayerEntityRenderState state, float limbAngle, float limbDistance) {
         Models.draw(queue, matrices, light, state);
+        Hats.draw(queue, matrices, light, state, getContextModel());
     }
 }
