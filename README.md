@@ -13,7 +13,7 @@
 Нужны JDK 21 и Gradle 9.2. В папке проекта: `gradle build`. Результат в build/libs/.
 
 ## Установка
-В папку mods положи visualhud-4.2.0.jar и Fabric API для 1.21.11. Нужен Fabric Loader 0.18.1 или новее.
+В папку mods положи visualhud-4.2.1.jar и Fabric API для 1.21.11. Нужен Fabric Loader 0.18.1 или новее.
 
 ## Настройка
 Правый Shift открывает меню (клавишу можно поменять). Элементы худа перетаскиваются мышкой.
@@ -39,5 +39,4 @@
 - Theme: меню можно таскать за заголовок.
 - Музыка (только Windows): плеер по Escape (кнопки и громкость), карточка трека на экране.
   Название и обложка читаются из Windows встроенным скриптом PowerShell (src/main/resources/ijdwth/nowplaying.ps1).
-- Discord: создай приложение на discord.com/developers/applications (его имя будет видно как «Играет в ...»),
-  скопируй Application ID и вставь в Misc -> Discord RPC.
+- Discord: включи Misc -> Discord RPC, вводить ничего не нужно. Discord должен быть запущен.

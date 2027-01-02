@@ -21,7 +21,7 @@ import java.util.concurrent.TimeUnit;
 /** Музыка и Discord в отдельном потоке, чтобы игра не подвисала. */
 public final class Social {
     /** Общий Application ID мода: если он задан, игрокам ничего вводить не нужно. */
-    public static final String DEFAULT_APP_ID = "";
+    public static final String DEFAULT_APP_ID = "1588932648116551773";
 
     public static volatile String discordStatus = "Выключен";
     /** Громкость плеера в процентах, -1 если ещё неизвестна. */
@@ -110,7 +110,7 @@ public final class Social {
             // без PowerShell просто не будет трека
         }
         try {
-            String id = c.discordAppId.isBlank() ? DEFAULT_APP_ID : c.discordAppId.strip();
+            String id = DEFAULT_APP_ID.isEmpty() ? c.discordAppId.strip() : DEFAULT_APP_ID;
             if (!c.discord || id.isEmpty() || !id.equals(appId)) disconnect();
             appId = id;
             if (!c.discord) {
