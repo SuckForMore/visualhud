@@ -1,6 +1,1 @@
-net.minecraft.client.render.WorldRenderer
-net.minecraft.client.render.chunk.ChunkBuilder$BuiltChunk
-net.minecraft.client.gl.DynamicUniforms$ChunkSectionsValue
-net.minecraft.client.render.Camera
-net.minecraft.block.enums.CameraSubmersionType
-net.minecraft.client.model.ModelPart
+net.minecraft.client.render.LightmapTextureManager
