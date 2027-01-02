@@ -21,5 +21,6 @@ jobs:
           MC=$(echo $CP | tr ":" "\n" | grep -i minecraft-merged | head -1); javap -c -p -cp "$CP" net.minecraft.client.render.LightmapTextureManager > out/wr.txt
           javap -c -p -cp "$CP" net.minecraft.client.render.fog.FogRenderer net.minecraft.client.render.fog.AtmosphericFogModifier > out/fog.txt
           for j in $(echo $CP | tr ':' ' ' | tr ' ' '\n' | grep -i minecraft | head -8); do unzip -Z1 $j 2>/dev/null | grep -iE 'fog|weather|precip|timeofday|WorldTime|/RenderLayers|Submit|CommandQueue'; done | sort -u > out/classes.txt
+          for j in $(find ~/.gradle .gradle -name '*.jar' | grep -i minecraft); do if unzip -Z1 $j | grep -q 'shaders/core/lightmap.fsh'; then unzip -p $j assets/minecraft/shaders/core/lightmap.fsh > out/lightmap.fsh; break; fi; done
           cd out && git init -q && git checkout -qb ci-output && git add . && git -c user.name=ci -c user.email=ci@local commit -qm probe
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-output
