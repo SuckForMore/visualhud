@@ -18,7 +18,7 @@ jobs:
           CP=$(find ~/.gradle .gradle -name '*.jar' | grep -E 'minecraft|fabric' | grep -vE 'intermediary|official|/minecraft-(client|server)\.jar' | tr '\n' ':')
           mkdir out
           for c in $(cat probe.txt); do echo "=== $c"; javap -p -cp "$CP" $c 2>&1 | grep -v 'lambda\$' ; done > out/api.txt
-          MC=$(echo $CP | tr ":" "\n" | grep -i minecraft-merged | head -1); javap -c -p -cp "$CP" net.minecraft.client.render.WorldRenderer > out/wr.txt
+          MC=$(echo $CP | tr ":" "\n" | grep -i minecraft-merged | head -1); javap -c -p -cp "$CP" net.minecraft.client.render.LightmapTextureManager > out/wr.txt
           javap -c -p -cp "$CP" net.minecraft.client.render.fog.FogRenderer net.minecraft.client.render.fog.AtmosphericFogModifier > out/fog.txt
           for j in $(echo $CP | tr ':' ' ' | tr ' ' '\n' | grep -i minecraft | head -8); do unzip -Z1 $j 2>/dev/null | grep -iE 'fog|weather|precip|timeofday|WorldTime|/RenderLayers|Submit|CommandQueue'; done | sort -u > out/classes.txt
           cd out && git init -q && git checkout -qb ci-output && git add . && git -c user.name=ci -c user.email=ci@local commit -qm probe
