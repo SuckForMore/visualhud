@@ -17,7 +17,8 @@
     "WorldMixin",
     "ClientWorldMixin",
     "PlayerEntityRendererMixin",
-    "ChunkAnimMixin"
+    "ChunkAnimMixin",
+    "LightmapMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -194,6 +194,7 @@ public class MenuScreen extends Screen {
             }
             case 3 -> {
                 header("Модели игроков");
+                cycle("Качество моделей", Models.QUALITY, () -> c.modelQuality, v -> c.modelQuality = v);
                 cycle("Моя модель", Models.NAMES, () -> c.myModel, v -> c.myModel = v);
                 cycle("Другие игроки", Models.NAMES, () -> c.otherModel, v -> c.otherModel = v);
                 header("Шляпы");
@@ -241,6 +242,8 @@ public class MenuScreen extends Screen {
                 toggle("Своё время суток", () -> c.customTime, () -> c.customTime = !c.customTime);
                 slider("Время суток, ч", 0f, 23.5f, 0.5f, () -> c.timeHours, v -> c.timeHours = v);
                 cycle("Погода", WEATHER, () -> c.weather, v -> c.weather = v);
+                header("Свет");
+                toggle("Fullbright", () -> c.fullbright, () -> c.fullbright = !c.fullbright);
                 header("Туман");
                 toggle("Свой туман", () -> c.fog, () -> c.fog = !c.fog);
                 cycle("Окраска тумана", Fog.COLOR_MODES, () -> c.fogColorMode, v -> c.fogColorMode = v);
@@ -267,6 +270,12 @@ public class MenuScreen extends Screen {
                 slider("Размер частиц", 0.3f, 3f, 0.1f, () -> c.skySize, v -> c.skySize = v);
             }
             case 5 -> {
+                header("Удобства");
+                toggle("Автоспринт", () -> c.autoSprint, () -> c.autoSprint = !c.autoSprint);
+                header("Фраза после убийства");
+                toggle("Писать фразу", () -> c.killMessage, () -> c.killMessage = !c.killMessage);
+                text("Текст ({name})", () -> c.killText, v -> c.killText = v);
+                cycle("Куда", KillMessage.WHERE, () -> c.killWhere, v -> c.killWhere = v);
                 header("Команды");
                 button("Бинды команд", () -> "Открыть", () -> client.setScreen(new BindsScreen(this)));
                 header("Музыка (Spotify, BetterSoundCloud)");
@@ -821,7 +830,7 @@ public class MenuScreen extends Screen {
             if (input.key() == GLFW.GLFW_KEY_BACKSPACE && !s.isEmpty()) editing.setS.accept(s.substring(0, s.length() - 1));
             if (input.isPaste()) {
                 String pasted = s + client.keyboard.getClipboard().replace("\n", " ").strip();
-                editing.setS.accept(pasted.substring(0, Math.min(40, pasted.length())));
+                editing.setS.accept(pasted.substring(0, Math.min(60, pasted.length())));
             }
             if (input.key() == GLFW.GLFW_KEY_ENTER || input.key() == GLFW.GLFW_KEY_ESCAPE) {
                 editing = null;
@@ -841,7 +850,7 @@ public class MenuScreen extends Screen {
     public boolean charTyped(CharInput input) {
         if (editing == null || !input.isValidChar()) return false;
         String s = editing.getS.get();
-        if (s.length() < 40) editing.setS.accept(s + input.asString());
+        if (s.length() < 60) editing.setS.accept(s + input.asString());
         return true;
     }
 

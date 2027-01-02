@@ -6,6 +6,7 @@ import com.example.visualhud.Config;
 import com.example.visualhud.Hats;
 import com.example.visualhud.Hud;
 import com.example.visualhud.Knife;
+import com.example.visualhud.KillMessage;
 import com.example.visualhud.Mesh;
 import com.example.visualhud.Models;
 import com.example.visualhud.NowPlaying;
@@ -470,6 +471,7 @@ public class ScreenshotTest implements FabricClientGameTest {
 
         discord(context);
         music(context);
+        version42(context, game);
 
         // ChunkAnimator: прыжок в новое место
         context.runOnClient(client -> {
@@ -489,6 +491,56 @@ public class ScreenshotTest implements FabricClientGameTest {
 
     private static net.minecraft.client.MinecraftClient client() {
         return net.minecraft.client.MinecraftClient.getInstance();
+    }
+
+    /** Автоспринт, Fullbright и фраза после убийства. */
+    private static void version42(ClientGameTestContext context, TestSingleplayerContext game) {
+        context.runOnClient(client -> {
+            Config c = Config.INSTANCE;
+            c.myModel = c.hat = 0;
+            c.musicHud = false;
+            c.autoSprint = true;
+            client.player.setPitch(10);
+        });
+        context.getInput().holdKey(options -> options.forwardKey);
+        context.waitTicks(10);
+        boolean sprinting = context.computeOnClient(client -> client.player.isSprinting());
+        context.getInput().releaseKey(options -> options.forwardKey);
+        if (!sprinting) throw new AssertionError("автоспринт не включил бег");
+
+        // ночь без Fullbright и с ним
+        context.runOnClient(client -> {
+            Config c = Config.INSTANCE;
+            c.customTime = true;
+            c.timeHours = 0f;
+            c.weather = 1;
+            c.fog = false;
+        });
+        context.waitTicks(40);
+        context.takeScreenshot("v42-night");
+        context.runOnClient(client -> Config.INSTANCE.fullbright = true);
+        context.waitTicks(10);
+        context.takeScreenshot("v42-fullbright");
+
+        // фраза после смерти цели (вместо игрока проверяем на мобе)
+        context.runOnClient(client -> {
+            Config c = Config.INSTANCE;
+            c.fullbright = false;
+            c.timeHours = 12f;
+            c.killMessage = true;
+        });
+        game.getServer().runCommand("execute at @p run summon husk ~ ~ ~3 {NoAI:1b}");
+        context.waitTicks(20);
+        context.runOnClient(client -> {
+            for (var entity : client.world.getEntities()) {
+                if (entity instanceof ZombieEntity husk) KillMessage.hit(husk);
+            }
+        });
+        game.getServer().runCommand("kill @e[type=husk]");
+        context.waitTicks(30);
+        context.takeScreenshot("v42-killtext");
+        String sent = context.computeOnClient(client -> KillMessage.last);
+        if (!sent.startsWith("GG, ")) throw new AssertionError("фраза не отправлена: " + sent);
     }
 
     /** Карточка трека, плеер по Escape и окно меню минимальной высоты. */

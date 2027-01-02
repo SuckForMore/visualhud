@@ -12,7 +12,15 @@ import net.minecraft.util.math.RotationAxis;
 public final class Models {
     public static final String[] NAMES = {"Обычная", "Зайчик", "Робот", "Призрак", "Лягушонок", "Котик"};
 
+    public static final String[] QUALITY = {"Низкое (быстрее)", "Обычное", "Высокое"};
+
     private Models() {}
+
+    /** Выбранное качество, а для игроков дальше 24 блоков самое низкое. */
+    static void detail(PlayerEntityRenderState state) {
+        int quality = Math.floorMod(Config.INSTANCE.modelQuality, QUALITY.length);
+        Mesh.detail = state.squaredDistanceToCamera > 24 * 24 ? 0.5f : quality == 0 ? 0.6f : quality == 2 ? 1.4f : 1f;
+    }
 
     /** Номер модели для этого игрока, 0 = не менять. */
     public static int of(PlayerEntityRenderState state) {
@@ -73,6 +81,7 @@ public final class Models {
         int model = of(state);
         // невидимку не выдаём
         if (model == 0 || state.invisible) return;
+        detail(state);
         Ctx c = new Ctx(queue, matrices, light, LivingEntityRenderer.getOverlay(state, 0), new Mesh());
         Mesh mesh = c.mesh;
         float swing = MathHelper.cos(state.limbSwingAnimationProgress * 0.6662f) * state.limbSwingAmplitude;
@@ -202,6 +211,7 @@ public final class Models {
             }
         }
         mesh.submit(queue, matrices, light, c.overlay);
+        Mesh.detail = 1f;
     }
 
     /** Две ноги до земли и две руки, качаются при ходьбе. */

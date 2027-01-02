@@ -22,6 +22,6 @@ jobs:
           [IO.File]::WriteAllText($fake, (Get-Content .github/mediacheck/fake-player.ps1 -Raw -Encoding UTF8), $bom)
           $p = Start-Process powershell -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File',$fake -PassThru -RedirectStandardOutput fake.log -RedirectStandardError fake.err
           Start-Sleep -Seconds 8
-          java -Dfile.encoding=UTF-8 "-Dstdout.encoding=UTF-8" -cp "out;jna.jar" MediaCheck
+          java "-Dfile.encoding=UTF-8" "-Dstdout.encoding=UTF-8" -cp "out;jna.jar" MediaCheck
           Get-Content fake.log, fake.err
           Stop-Process -Id $p.Id -ErrorAction SilentlyContinue

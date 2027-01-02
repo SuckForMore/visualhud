@@ -22,6 +22,13 @@ public final class Mesh {
     public record Baked(float[] data, int[] colors) {}
 
     private static final Map<String, Baked> CACHE = new HashMap<>();
+    /** Доля граней от обычной: меньше для низкого качества и далёких игроков. */
+    public static float detail = 1f;
+
+    private static int parts(int normal) {
+        return Math.max(3, Math.round(normal * detail));
+    }
+
     /** Сколько граней ушло в отрисовку (для проверки нагрузки). */
     public static long quads;
 
@@ -42,9 +49,10 @@ public final class Mesh {
     /** Часть, которая не меняется от кадра к кадру. */
     public static void cached(String key, java.util.function.Consumer<Mesh> build, OrderedRenderCommandQueue queue,
                               MatrixStack matrices, int light, int overlay) {
+        key = key + '@' + detail;
         Baked baked = CACHE.get(key);
         if (baked == null) {
-            if (CACHE.size() > 256) CACHE.clear();
+            if (CACHE.size() > 512) CACHE.clear();
             Mesh mesh = new Mesh();
             build.accept(mesh);
             baked = mesh.bake();
@@ -122,7 +130,7 @@ public final class Mesh {
     /** Эллипсоид с гладким освещением. Мелким хватает меньшего числа граней. */
     public void ball(int color, float cx, float cy, float cz, float rx, float ry, float rz) {
         float r = Math.max(rx, Math.max(ry, rz));
-        int rings = r < 1.3f ? 4 : r < 3 ? 6 : 8, sides = rings * 2 - (r < 1.3f ? 1 : 2);
+        int rings = parts(r < 1.3f ? 4 : r < 3 ? 6 : 8), sides = Math.max(5, rings * 2 - (r < 1.3f ? 1 : 2));
         float[] ct = new float[rings + 1], st = new float[rings + 1], cp = new float[sides + 1], sp = new float[sides + 1];
         for (int i = 0; i <= rings; i++) {
             double t = Math.PI * i / rings - Math.PI / 2;
@@ -153,7 +161,7 @@ public final class Mesh {
     public void tube(float[][] path, float[] radii, float squash, int... colors) {
         float widest = 0;
         for (float r : radii) widest = Math.max(widest, r);
-        int sides = widest < 0.5f ? 4 : widest < 1.5f ? 7 : 10;
+        int sides = parts(widest < 0.5f ? 4 : widest < 1.5f ? 7 : 10);
         float[][][] rings = new float[path.length][sides][];
         float[][][] normals = new float[path.length][sides][];
         for (int i = 0; i < path.length; i++) {
@@ -186,7 +194,7 @@ public final class Mesh {
 
     /** Кольцо в горизонтальной плоскости. */
     public void torus(int color, float cx, float cy, float cz, float radius, float thickness) {
-        int n = radius < 2 ? 12 : 22;
+        int n = Math.max(8, parts(radius < 2 ? 12 : 22));
         float[][] path = new float[n + 2][];
         float[] radii = new float[n + 2];
         for (int i = 0; i < n + 2; i++) {
@@ -199,7 +207,7 @@ public final class Mesh {
 
     /** Тело вращения вокруг вертикали. profile: пары {радиус, y}, colors: цвет каждого пояса. */
     public void lathe(float cx, float cz, float[][] profile, int... colors) {
-        int sides = 20;
+        int sides = Math.max(8, parts(20));
         for (int i = 0; i + 1 < profile.length; i++) {
             float r0 = profile[i][0], y0 = profile[i][1], r1 = profile[i + 1][0], y1 = profile[i + 1][1];
             float[] slope = normalize(Math.abs(y1 - y0), r1 - r0, 0);

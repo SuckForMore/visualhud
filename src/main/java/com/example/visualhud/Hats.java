@@ -36,13 +36,18 @@ public final class Hats {
             m.multiply(RotationAxis.POSITIVE_X.rotationDegrees(state.pitch));
             m.translate(0, (Models.headTop(skin) + 8) / 16f, 0);
         }
-        build(queue, m, light, overlay, hat, c.hatColor, state.age);
+        Models.detail(state);
+        int color = c.hatColor;
+        if (hat == 3) { // нимб светится и парит: двигаем готовую форму
+            m.translate(0, MathHelper.sin(state.age * 0.1f) * 0.6f / 16f, 0);
+            light = Mesh.GLOW;
+        }
+        Mesh.cached("hat" + hat + ':' + color, mesh -> build(mesh, hat, color), queue, m, light, overlay);
+        Mesh.detail = 1f;
         m.pop();
     }
 
-    private static void build(OrderedRenderCommandQueue queue, MatrixStack m, int light, int overlay,
-                              int hat, int color, float age) {
-        Mesh mesh = new Mesh();
+    private static void build(Mesh mesh, int hat, int color) {
         int dark = Mesh.shade(color, 0.6f), pale = Mesh.mix(color, 0xFFFFFF, 0.45f);
         int gold = 0xF2C14E;
         // ось Y смотрит вниз: верх головы на -8
@@ -68,12 +73,7 @@ public final class Hats {
                     mesh.ball(color, x * 1.06f, -9.1f, z * 1.06f, 0.7f, 0.85f, 0.7f);
                 }
             }
-            case 3 -> { // нимб светится и парит
-                float y = -12.5f + MathHelper.sin(age * 0.1f) * 0.6f;
-                mesh.torus(Mesh.mix(color, 0xFFFFFF, 0.35f), 0, y, 0, 4.8f, 0.7f);
-                mesh.submit(queue, m, Mesh.GLOW, overlay);
-                return;
-            }
+            case 3 -> mesh.torus(Mesh.mix(color, 0xFFFFFF, 0.35f), 0, -12.5f, 0, 4.8f, 0.7f);
             case 4 -> { // цилиндр
                 int felt = 0x1C1C22;
                 mesh.lathe(0, 0, new float[][]{{6.9f, -8.5f}, {7.1f, -7.9f}, {6.8f, -7.6f}, {4.3f, -7.7f}}, felt);
@@ -90,12 +90,11 @@ public final class Hats {
                 }
             }
             case 6 -> { // колпак с меховой опушкой
-                float sway = MathHelper.sin(age * 0.12f) * 0.5f;
                 mesh.tube(new float[][]{{0, -8, 0}, {0.3f, -10.5f, 0}, {1.3f, -12.6f, 0.3f}, {3.2f, -13.6f, 0.7f},
-                                {5.4f, -12.8f + sway, 1}, {6.6f, -11 + sway, 1.2f}},
+                                {5.4f, -12.8f, 1}, {6.6f, -11, 1.2f}},
                         new float[]{4.6f, 3.6f, 2.6f, 1.7f, 1.1f, 0.6f}, 1f, color);
                 mesh.torus(0xF6F6F6, 0, -8.1f, 0, 4.6f, 1.1f);
-                mesh.ball(0xFFFFFF, 6.8f, -10.4f + sway, 1.2f, 1.6f, 1.6f, 1.6f);
+                mesh.ball(0xFFFFFF, 6.8f, -10.4f, 1.2f, 1.6f, 1.6f, 1.6f);
             }
             case 7 -> { // ведьмы
                 int cloth = Mesh.shade(color, 0.35f);
@@ -117,6 +116,5 @@ public final class Hats {
                 }
             }
         }
-        mesh.submit(queue, m, light, overlay);
     }
 }

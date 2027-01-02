@@ -81,6 +81,9 @@ public class Config {
     public int musicX = -1, musicY = -1;
     public float musicScale = 1f;
     public boolean musicPause = true, discordCover = true;
+    public boolean autoSprint = false, fullbright = false, killMessage = false;
+    public String killText = "GG, {name}!";
+    public int killWhere = 0, modelQuality = 1;
     public java.util.List<Binds.Bind> binds = new java.util.ArrayList<>();
 
     /** Часы на обычных часах -> время суток в игре (0 тиков = 6 утра). */

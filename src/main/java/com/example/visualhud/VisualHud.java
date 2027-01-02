@@ -20,6 +20,7 @@ import net.minecraft.client.render.RenderTickCounter;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.item.Items;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
@@ -69,6 +70,7 @@ public class VisualHud implements ClientModInitializer {
                 comboTarget = victim.getId();
                 comboTicks = 60;
                 Fx.HITS.put(victim, 0);
+                if (victim instanceof PlayerEntity) KillMessage.hit(victim);
             }
             return ActionResult.PASS;
         });
@@ -102,11 +104,13 @@ public class VisualHud implements ClientModInitializer {
             Fx.HITS.clear();
             Scenery.clear();
             ChunkAnim.clear();
+            KillMessage.clear();
             return;
         }
         pearl(client);
         while (zoomKey.wasPressed()) Zoom.press();
         Binds.tick(client);
+        sprint(client);
         while (inspectKey.wasPressed()) Knife.inspect();
         while (playKey.wasPressed()) Social.media(Media.PLAY);
         while (nextKey.wasPressed()) Social.media(Media.NEXT);
@@ -115,6 +119,7 @@ public class VisualHud implements ClientModInitializer {
         while (quieterKey.wasPressed()) Social.volume(-0.1f);
         if (client.isPaused()) return;
         Scenery.tick(client);
+        KillMessage.tick(client);
         if (Config.INSTANCE.customTime && client.world.getLevelProperties() instanceof ClientWorld.Properties properties) {
             properties.setTimeOfDay(Config.INSTANCE.dayTime());
         }
@@ -152,6 +157,16 @@ public class VisualHud implements ClientModInitializer {
             if (c.aura && age < auraLife) Effects.draw(e, progress, age, auraLife);
             if (c.hitBox && age < boxLife) Effects.box(e, progress, age, boxLife);
         });
+    }
+
+    /** Бежим, пока зажата клавиша вперёд. Те же ограничения, что и у обычного бега. */
+    private void sprint(MinecraftClient client) {
+        var p = client.player;
+        if (!Config.INSTANCE.autoSprint || client.currentScreen != null) return;
+        if (client.options.forwardKey.isPressed() && !p.isSneaking() && !p.isUsingItem() && !p.horizontalCollision
+                && p.getHungerManager().getFoodLevel() > 6 && !p.hasStatusEffect(StatusEffects.BLINDNESS)) {
+            p.setSprinting(true);
+        }
     }
 
     /** Бросок эндер-жемчуга по нажатию колёсика: из левой руки или хотбара. */
