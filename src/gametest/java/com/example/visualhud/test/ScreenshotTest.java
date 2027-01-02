@@ -224,7 +224,7 @@ public class ScreenshotTest implements FabricClientGameTest {
         for (int knife = 0; knife < Knife.NAMES.length; knife++) {
             int k = knife;
             context.runOnClient(client -> Config.INSTANCE.knifeType = k);
-            context.waitTicks(10);
+            context.waitTicks(40); // прокрут при доставании длится 1,3 с
             context.takeScreenshot("knife-" + knife);
         }
 
