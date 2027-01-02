@@ -58,8 +58,12 @@ public class VisualHud implements ClientModInitializer {
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> Social.stop());
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
             if (Config.INSTANCE.musicPause && screen instanceof GameMenuScreen pause && pause.shouldShowMenu()) {
-                Screens.getButtons(screen).add(new PlayerWidget((width - PlayerWidget.W) / 2,
-                        height - PlayerWidget.H - 4));
+                var buttons = Screens.getButtons(screen);
+                int y = height - PlayerWidget.H - 4;
+                // если плеер налезает на кнопки паузы, приподнимаем их
+                int over = buttons.stream().mapToInt(b -> b.getY() + b.getHeight()).max().orElse(0) + 3 - y;
+                if (over > 0) buttons.forEach(b -> b.setY(b.getY() - over));
+                buttons.add(new PlayerWidget((width - PlayerWidget.W) / 2, y));
             }
         });
 
