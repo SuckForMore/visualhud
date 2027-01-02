@@ -131,6 +131,15 @@ public final class Media {
      * Возвращает новую громкость в процентах или -1, если плеер не найден.
      */
     public static int volume(float step) {
+        return level(value -> value + step, step != 0);
+    }
+
+    /** Ставит громкость плеера (0..1). */
+    public static int setVolume(float target) {
+        return level(value -> target, true);
+    }
+
+    private static int level(java.util.function.UnaryOperator<Float> change, boolean write) {
         if (!WINDOWS) return -1;
         Ole32 ole32 = Native.load("ole32", Ole32.class);
         ole32.CoInitializeEx(null, 0);
@@ -159,8 +168,11 @@ public final class Media {
                     if (volume != null) {
                         Memory level = new Memory(4);
                         if (call(volume, 4, level) == 0) {
-                            float value = Math.max(0, Math.min(1, level.getFloat(0) + step));
-                            call(volume, 3, value, null);
+                            float value = level.getFloat(0);
+                            if (write) {
+                                value = Math.max(0, Math.min(1, change.apply(value)));
+                                call(volume, 3, value, null);
+                            }
                             result = Math.round(value * 100);
                         }
                         release(volume);

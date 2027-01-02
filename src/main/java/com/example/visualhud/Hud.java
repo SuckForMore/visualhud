@@ -54,23 +54,21 @@ public final class Hud {
 
     private static void music(DrawContext ctx, boolean preview) {
         Config c = Config.INSTANCE;
-        String track = Social.track;
-        if (track.isEmpty() && !preview) return;
-        if (track.isEmpty()) track = "музыка не играет";
+        var track = NowPlaying.get();
+        if (track == null && !preview) return;
         var font = MinecraftClient.getInstance().textRenderer;
-        track = font.trimToWidth(track, 180);
-        int w = width(track) + 26;
+        String title = track == null ? "Музыка не играет" : track.title();
+        String artist = track == null ? "Spotify / SoundCloud" : track.artist();
+        title = font.trimToWidth(title, 150);
+        artist = font.trimToWidth(artist, 150);
+        int w = Math.max(110, Math.max(width(title), width(artist)) + 46);
         begin(ctx, MUSIC, c.musicX < 0 ? (ctx.getScaledWindowWidth() - Math.round(w * c.musicScale)) / 2 : c.musicX,
-                c.musicY < 0 ? 4 : c.musicY, w, 18, c.musicScale);
-        panel(ctx, 0, 0, w, 18);
-        ctx.fill(0, 0, 2, 18, accent());
-        // живой эквалайзер
-        double time = System.currentTimeMillis() / 140.0;
-        for (int i = 0; i < 3; i++) {
-            int bar = 3 + (int) (Math.abs(Math.sin(time * (0.7 + i * 0.23) + i * 2)) * 8);
-            ctx.fill(7 + i * 4, 14 - bar, 10 + i * 4, 14, accent());
-        }
-        str(ctx, track, 22, 5, 0xFFFFFFFF);
+                c.musicY < 0 ? 4 : c.musicY, w, 36, c.musicScale);
+        panel(ctx, 0, 0, w, 36);
+        MusicView.cover(ctx, track, 3, 3, 30);
+        str(ctx, title, 39, 5, 0xFFFFFFFF);
+        str(ctx, artist, 39, 16, 0xFFAAAAAA);
+        MusicView.progress(ctx, track, 39, 29, w - 44);
         end(ctx);
     }
 

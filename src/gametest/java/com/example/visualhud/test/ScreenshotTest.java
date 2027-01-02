@@ -6,7 +6,11 @@ import com.example.visualhud.Config;
 import com.example.visualhud.Hats;
 import com.example.visualhud.Hud;
 import com.example.visualhud.Knife;
+import com.example.visualhud.Mesh;
 import com.example.visualhud.Models;
+import com.example.visualhud.NowPlaying;
+import com.example.visualhud.PlayerWidget;
+import com.example.visualhud.Social;
 import com.example.visualhud.Scenery;
 import com.example.visualhud.Zoom;
 import com.example.visualhud.Fx;
@@ -14,6 +18,8 @@ import com.example.visualhud.MenuScreen;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.fabric.api.client.screen.v1.Screens;
+import net.minecraft.client.gui.screen.GameMenuScreen;
 import net.minecraft.client.option.Perspective;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.mob.ZombieEntity;
@@ -463,6 +469,7 @@ public class ScreenshotTest implements FabricClientGameTest {
         });
 
         discord(context);
+        music(context);
 
         // ChunkAnimator: прыжок в новое место
         context.runOnClient(client -> {
@@ -482,6 +489,75 @@ public class ScreenshotTest implements FabricClientGameTest {
 
     private static net.minecraft.client.MinecraftClient client() {
         return net.minecraft.client.MinecraftClient.getInstance();
+    }
+
+    /** Карточка трека, плеер по Escape и окно меню минимальной высоты. */
+    private static void music(ClientGameTestContext context) {
+        context.runOnClient(client -> {
+            try {
+                java.awt.image.BufferedImage image = new java.awt.image.BufferedImage(96, 96,
+                        java.awt.image.BufferedImage.TYPE_INT_RGB);
+                for (int x = 0; x < 96; x++) {
+                    for (int y = 0; y < 96; y++) image.setRGB(x, y, (x * 2 << 16) | (y * 2 << 8) | 200);
+                }
+                Path cover = Files.createTempFile("cover", ".png");
+                javax.imageio.ImageIO.write(image, "png", cover.toFile());
+                NowPlaying.set(new NowPlaying.Track("Очень хорошая песня", "Тестовый артист", true, 61, 200,
+                        cover.toString(), System.currentTimeMillis()));
+            } catch (IOException e) {
+                throw new AssertionError(e);
+            }
+            Config c = Config.INSTANCE;
+            c.musicHud = c.musicPause = true;
+            c.musicX = c.musicY = -1;
+            c.watermark = false;
+        });
+        context.waitTicks(10);
+        context.takeScreenshot("v41-card");
+
+        context.setScreen(() -> new GameMenuScreen(true));
+        context.waitTicks(5);
+        PlayerWidget[] widget = new PlayerWidget[1];
+        context.runOnClient(client -> widget[0] = Screens.getButtons(client.currentScreen).stream()
+                .filter(w -> w instanceof PlayerWidget).map(w -> (PlayerWidget) w).findFirst()
+                .orElseThrow(() -> new AssertionError("нет плеера в меню паузы")));
+        int[] quiet = widget[0].sliderPoint(0.3f), next = widget[0].button(2);
+        click(context, quiet[0], quiet[1]);
+        context.waitTicks(3);
+        int volume = context.computeOnClient(client -> Social.volumeLevel);
+        if (Math.abs(volume - 30) > 3) throw new AssertionError("ползунок громкости: " + volume);
+        click(context, next[0], next[1]);
+        context.waitTicks(3);
+        context.takeScreenshot("v41-pause");
+
+        context.setScreen(() -> {
+            Config c = Config.INSTANCE;
+            c.menuHeight = 140;
+            c.menuStyle = 0;
+            c.menuDX = c.menuDY = 0;
+            MenuScreen.tab = 6;
+            return new MenuScreen();
+        });
+        context.waitTicks(5);
+        context.takeScreenshot("v41-small-menu");
+
+        // сколько граней рисует каждая моделька за кадр
+        context.setScreen(() -> null);
+        NowPlaying.set(null);
+        context.runOnClient(client -> client.options.setPerspective(Perspective.THIRD_PERSON_FRONT));
+        for (int model = 1; model < Models.NAMES.length; model++) {
+            int m = model;
+            context.runOnClient(client -> {
+                Config.INSTANCE.myModel = m;
+                Config.INSTANCE.hat = 0;
+            });
+            context.waitTicks(10);
+            context.takeScreenshot("v41-model-" + model);
+            Mesh.quads = 0;
+            context.waitTick();
+            System.out.println("MODEL " + m + " quads " + context.computeOnClient(client -> Mesh.quads));
+        }
+        context.runOnClient(client -> client.options.setPerspective(Perspective.FIRST_PERSON));
     }
 
     /** Поддельный Discord на локальном сокете: проверяем, что мод шлёт статус. */

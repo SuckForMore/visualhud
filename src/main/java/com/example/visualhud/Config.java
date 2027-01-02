@@ -80,6 +80,7 @@ public class Config {
     public String discordAppId = "", discordText = "Ijdwth DLC Minecraft 1.21.11";
     public int musicX = -1, musicY = -1;
     public float musicScale = 1f;
+    public boolean musicPause = true, discordCover = true;
     public java.util.List<Binds.Bind> binds = new java.util.ArrayList<>();
 
     /** Часы на обычных часах -> время суток в игре (0 тиков = 6 утра). */

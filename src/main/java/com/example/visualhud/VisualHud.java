@@ -2,6 +2,10 @@ package com.example.visualhud;
 
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.fabricmc.fabric.api.client.screen.v1.Screens;
+import net.minecraft.client.gui.screen.GameMenuScreen;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
@@ -50,6 +54,13 @@ public class VisualHud implements ClientModInitializer {
         quieterKey = key("quieter", GLFW.GLFW_KEY_UNKNOWN);
         ClientChunkEvents.CHUNK_UNLOAD.register((world, chunk) -> ChunkAnim.forget(chunk.getPos().x, chunk.getPos().z));
         Social.start();
+        ClientLifecycleEvents.CLIENT_STOPPING.register(client -> Social.stop());
+        ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
+            if (Config.INSTANCE.musicPause && screen instanceof GameMenuScreen pause && pause.shouldShowMenu()) {
+                Screens.getButtons(screen).add(new PlayerWidget((width - PlayerWidget.W) / 2,
+                        height - PlayerWidget.H - 4));
+            }
+        });
 
         AttackEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
             if (world.isClient() && entity instanceof LivingEntity victim && wanted(victim) && !player.isSpectator()) {

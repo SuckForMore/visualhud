@@ -13,5 +13,15 @@ jobs:
         run: |
           curl -fsSL https://repo1.maven.org/maven2/net/java/dev/jna/jna/5.17.0/jna-5.17.0.jar -o jna.jar
           mkdir out
-          javac -encoding utf-8 -cp jna.jar -d out src/main/java/com/example/visualhud/Media.java .github/mediacheck/MediaCheck.java
-          java -cp "out;jna.jar" MediaCheck
+          javac -encoding utf-8 -cp jna.jar -d out src/main/java/com/example/visualhud/Media.java src/main/java/com/example/visualhud/NowPlaying.java .github/mediacheck/MediaCheck.java
+          cp -r src/main/resources/ijdwth out/
+      - shell: powershell
+        run: |
+          $bom = New-Object System.Text.UTF8Encoding $true
+          $fake = Join-Path $env:RUNNER_TEMP 'fake.ps1'
+          [IO.File]::WriteAllText($fake, (Get-Content .github/mediacheck/fake-player.ps1 -Raw -Encoding UTF8), $bom)
+          $p = Start-Process powershell -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File',$fake -PassThru -RedirectStandardOutput fake.log -RedirectStandardError fake.err
+          Start-Sleep -Seconds 8
+          java -Dfile.encoding=UTF-8 "-Dstdout.encoding=UTF-8" -cp "out;jna.jar" MediaCheck
+          Get-Content fake.log, fake.err
+          Stop-Process -Id $p.Id -ErrorAction SilentlyContinue

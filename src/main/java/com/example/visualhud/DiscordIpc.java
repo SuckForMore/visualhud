@@ -88,8 +88,14 @@ public final class DiscordIpc implements Closeable {
         return buffer.flip();
     }
 
-    public void activity(String details, String state, long startSeconds) throws IOException {
+    public void activity(String details, String state, long startSeconds, String imageUrl) throws IOException {
         JsonObject activity = new JsonObject();
+        if (!imageUrl.isEmpty()) {
+            JsonObject assets = new JsonObject();
+            assets.addProperty("large_image", imageUrl);
+            if (state.length() >= 2) assets.addProperty("large_text", state);
+            activity.add("assets", assets);
+        }
         activity.addProperty("details", details);
         if (!state.isEmpty()) activity.addProperty("state", state);
         JsonObject time = new JsonObject();

@@ -8,7 +8,6 @@ import net.minecraft.client.input.CharInput;
 import net.minecraft.client.input.KeyInput;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
-import net.minecraft.util.Util;
 import net.minecraft.text.Text;
 import org.lwjgl.glfw.GLFW;
 
@@ -27,6 +26,8 @@ public class MenuScreen extends Screen {
     public static final String[] ASPECTS = {"4:3", "5:4", "16:10", "1:1", "21:9"};
     public static final float[] ASPECT_VALUES = {4f / 3, 5f / 4, 16f / 10, 1f, 21f / 9};
     private static final int[][] WINDOWS = {{1280, 720}, {1600, 900}, {1920, 1080}, {1024, 768}, {1280, 960}};
+    /** Вкладки сбоку: заголовок плюс 7 строк по 20 и отступ. */
+    private static final int MIN_HEIGHT = 170;
     private static final int ROW = 18, WHEEL = 40, OPTION = 14;
     public static int tab = 0;
 
@@ -271,18 +272,15 @@ public class MenuScreen extends Screen {
                 header("Музыка (Spotify, BetterSoundCloud)");
                 toggle("Трек на экране", () -> c.musicHud, () -> c.musicHud = !c.musicHud);
                 slider("Размер плашки", 0.5f, 2.5f, 0.05f, () -> c.musicScale, v -> c.musicScale = v);
-                button("Пауза / пуск", () -> "⏯", () -> Social.media(Media.PLAY));
-                button("Следующий трек", () -> "⏭", () -> Social.media(Media.NEXT));
-                button("Предыдущий трек", () -> "⏮", () -> Social.media(Media.PREVIOUS));
-                button("Громче", () -> "+10%", () -> Social.volume(0.1f));
-                button("Тише", () -> "-10%", () -> Social.volume(-0.1f));
+                toggle("Плеер по Escape", () -> c.musicPause, () -> c.musicPause = !c.musicPause);
                 header("Discord RPC");
                 toggle("Статус в Discord", () -> c.discord, () -> c.discord = !c.discord);
-                text("Application ID", () -> c.discordAppId, v -> c.discordAppId = v.replaceAll("[^0-9]", ""));
-                button("Создать ID", () -> "Открыть сайт", () -> Util.getOperatingSystem()
-                        .open("https://discord.com/developers/applications"));
+                if (Social.DEFAULT_APP_ID.isEmpty()) {
+                    text("Application ID", () -> c.discordAppId, v -> c.discordAppId = v.replaceAll("[^0-9]", ""));
+                }
                 text("Текст статуса", () -> c.discordText, v -> c.discordText = v);
                 toggle("Писать трек", () -> c.discordMusic, () -> c.discordMusic = !c.discordMusic);
+                toggle("Обложка (поиск в iTunes)", () -> c.discordCover, () -> c.discordCover = !c.discordCover);
                 button("Состояние", () -> Social.discordStatus, () -> { });
                 header("Приближение (клавиша C)");
                 toggle("Зум", () -> c.zoom, () -> c.zoom = !c.zoom);
@@ -318,7 +316,7 @@ public class MenuScreen extends Screen {
                 cycle("Стиль меню", Theme.names(), () -> c.menuTheme, v -> c.menuTheme = v);
                 cycle("Расположение", MENU_STYLES, () -> c.menuStyle, v -> c.menuStyle = v);
                 toggle("Плавающее окно", () -> c.menuFloat, () -> c.menuFloat = !c.menuFloat);
-                slider("Высота окна", 140f, 320f, 10f, () -> c.menuHeight, v -> c.menuHeight = v);
+                slider("Высота окна", MIN_HEIGHT, 320f, 10f, () -> c.menuHeight, v -> c.menuHeight = v);
                 button("Окно на место", () -> "Сброс", () -> c.menuDX = c.menuDY = 0);
                 color("Цвет темы", () -> c.accent, v -> c.accent = v);
                 button("Клавиша меню", () -> binding ? "Нажми клавишу..."
@@ -357,11 +355,12 @@ public class MenuScreen extends Screen {
     /** x, y, w, h всего окна меню. */
     private int[] window() {
         Config c = Config.INSTANCE;
-        int h = Math.min(height - 16, Math.round(c.menuHeight));
+        int tall = Math.max(MIN_HEIGHT, Math.round(c.menuHeight));
+        int h = Math.min(height - 16, tall);
         int[] r = switch (style()) {
             case 0 -> new int[]{(width - 310 - artWidth()) / 2, (height - h) / 2, 310, h};
             case 1 -> new int[]{(width - 290 - artWidth()) / 2, (height - h) / 2, 290, h};
-            default -> new int[]{width - 216, 0, 216, c.menuFloat ? Math.min(height, Math.round(c.menuHeight)) : height};
+            default -> new int[]{width - 216, 0, 216, c.menuFloat ? Math.min(height, tall) : height};
         };
         if (c.menuFloat) {
             // можно увести почти за край, но заголовок всегда остаётся на экране
