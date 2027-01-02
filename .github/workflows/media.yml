@@ -24,4 +24,10 @@ jobs:
           Start-Sleep -Seconds 8
           java "-Dfile.encoding=UTF-8" "-Dstdout.encoding=UTF-8" -cp "out;jna.jar" MediaCheck
           Get-Content fake.log, fake.err
+          # скрипт напрямую, чтобы видеть его ошибки
+          $r = Start-Process powershell -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','out/ijdwth/nowplaying.ps1','-dir',$env:RUNNER_TEMP,'-parent',$PID,'-match','powershell' -PassThru -RedirectStandardOutput np.log -RedirectStandardError np.err
+          Start-Sleep -Seconds 8
+          Stop-Process -Id $r.Id -ErrorAction SilentlyContinue
+          Get-Content np.log -Tail 2
+          Get-Content np.err -TotalCount 12
           Stop-Process -Id $p.Id -ErrorAction SilentlyContinue
