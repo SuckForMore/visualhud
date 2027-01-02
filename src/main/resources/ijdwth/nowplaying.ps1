@@ -15,6 +15,9 @@ function Await($op, $type) {
     if (-not $task.Wait(3000)) { throw 'timeout' }
     $task.Result
 }
+# обычный вызов PowerShell не видит WinRT-поток, поэтому метод берём через reflection
+$asStream = ([System.IO.WindowsRuntimeStreamExtensions].GetMethods() | Where-Object {
+    $_.Name -eq 'AsStreamForRead' -and $_.GetParameters().Count -eq 1 })[0]
 function B64($text) { [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes([string]$text)) }
 
 $manager = Await ($Manager::RequestAsync()) $Manager
@@ -35,7 +38,7 @@ while ($true) {
                 $tries++
                 try {
                     $random = Await ($p.Thumbnail.OpenReadAsync()) $Stream
-                    $net = [System.IO.WindowsRuntimeStreamExtensions]::AsStreamForRead($random)
+                    $net = $asStream.Invoke($null, @($random))
                     $image = [System.Drawing.Image]::FromStream($net)
                     $bitmap = New-Object System.Drawing.Bitmap 96, 96
                     $g = [System.Drawing.Graphics]::FromImage($bitmap)
